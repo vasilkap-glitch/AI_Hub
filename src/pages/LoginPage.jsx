@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import AuthLayout from '../components/AuthLayout'
 import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
+import PasswordInput from '../components/PasswordInput'
 import { DEMO_MANAGER } from '../config'
 
 export default function LoginPage() {
@@ -67,17 +68,15 @@ export default function LoginPage() {
             />
           </FormField>
           <FormField label="Password" htmlFor="password">
-            <input
+            <PasswordInput
               ref={passwordRef}
               id="password"
-              type="password"
               autoComplete="current-password"
               required
               readOnly={!unlocked}
               onFocus={unlock}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
             />
           </FormField>
           <ErrorMessage>{error}</ErrorMessage>
