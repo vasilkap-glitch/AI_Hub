@@ -27,8 +27,11 @@ Academy, Dec 7, 2026).
 ├── src/
 │   ├── main.jsx
 │   ├── App.jsx             # routes
+│   ├── config.js           # GitHub URL, motto, demo manager account
+│   ├── index.css           # Tailwind + brand tokens (@theme) + radar animation
 │   ├── lib/supabase.js     # the single Supabase client
-│   ├── components/         # shared UI (Layout, Footer, ProtectedRoute, ...)
+│   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile
+│   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute, ...
 │   └── pages/              # Login, Signup, MyUseCases, Review, Dashboard
 ├── supabase/
 │   └── migrations/         # all SQL: schema, triggers, RLS policies, seed data
@@ -97,6 +100,23 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 ### Database changes
 - Every schema, trigger, policy or seed change is saved as SQL in `supabase/migrations/`, so the database can be rebuilt from the repository.
 - Show the plan for schema and RLS changes and wait for approval before writing them.
+
+### Design (Trans·Ability "AI radar" brand, no Würth branding)
+- Interface language: English.
+- Colors (tokens in `src/index.css`): `ink` #111111, `gold` #D4AF37, `paper` #F7F6F2. Use `gold-text` (#7A5C00) for gold-toned text on light backgrounds; plain `gold` there is decoration only (borders, bars, badges on ink).
+- Fonts: Space Grotesk (`font-display`) for headings and big numbers, Inter (`font-sans`) for everything else.
+- Logo `public/transability_icon.svg`; the name TRANS·ABILITY is HTML text. Motto: "From scattered to clear."
+- Login and sign-up use `AuthLayout` (dark gradient, radar rings with slow sweep, brand first). The radar respects `prefers-reduced-motion`.
+- Inner pages use `AppLayout`: flat `paper` background, dark header with logo, white cards and tables with gold accents. No radar animation on inner pages.
+- Footer on every page: left "© <current year> Trans·Ability" (year computed automatically), right the GitHub repository link. The motto appears only on login and sign-up, never in the footer.
+- All text must meet WCAG AA contrast (4.5:1 for normal text). Check new color pairs before using them.
+
+### Responsive (every page)
+- Every page must work at **1366px, 768px and 375px** widths, with no horizontal scrolling.
+- Login and sign-up fit without scrolling on a 1366x768 screen.
+- On narrow screens form fields stack in one column.
+- The header menu stays usable on narrow screens (wraps, never hides the Log out button).
+- Tables become cards on narrow screens (below `sm`/`md`): no horizontal scrolling.
 
 ### Working style
 - The project owner is not a programmer and is learning. Explain what you are about to do, and why, in plain words before doing it.
