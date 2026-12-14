@@ -31,7 +31,9 @@ Academy, Dec 7, 2026).
 │   ├── index.css           # Tailwind + brand tokens (@theme) + radar animation
 │   ├── lib/supabase.js     # the single Supabase client
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile
-│   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute, ...
+│   ├── lib/useCases.js     # AI_TOOLS, STATUSES, formatHours, friendlyError (readable error messages)
+│   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute,
+│   │                       # UseCaseForm, StatusBadge, ConfirmDialog, ...
 │   └── pages/              # Login, Signup, MyUseCases, Review, Dashboard
 ├── supabase/
 │   └── migrations/         # all SQL: schema, triggers, RLS policies, seed data
@@ -45,10 +47,11 @@ Table names are fixed by the spec. Columns may be added, never renamed.
 
 - **departments**: `id`, `name`
 - **profiles**: `id` (→ `auth.users`), `full_name`, `department_id`, `role` (`employee` | `manager`, default `employee`), `created_at`
-- **use_cases**: `id`, `user_id` (→ `profiles`), `title`, `problem`, `ai_tool`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `created_at`, `updated_at`
+- **use_cases**: `id`, `user_id` (→ `profiles`), `title`, `problem`, `ai_tool`, `ai_tool_other`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `created_at`, `updated_at`
 
 Allowed values:
 - `ai_tool`: ChatGPT, Claude, Copilot, Gemini, Other
+- `ai_tool_other`: the tool's name, required when `ai_tool` = Other (trimmed, 1-50 characters), NULL for every other tool (check `use_cases_ai_tool_other_check`)
 - `status`: Idea, Testing, In use, Rejected (default Idea)
 
 ### Database decisions (approved 2026-12-14)
@@ -60,6 +63,29 @@ Allowed values:
 - `role` is protected twice: column grant (`authenticated` may update only `full_name`, `department_id`) plus the `protect_profile_role` trigger. Changes made as `postgres` (Supabase dashboard / SQL Editor) are allowed.
 - `public.is_manager()` is `security definer` so policies on `profiles` do not recurse.
 - `anon` (signed-out visitors) may only SELECT `departments` (needed for the sign-up dropdown). `anon` gets nothing else.
+
+### Database decisions (2026-12-14, migration `20261214000003_add_ai_tool_other.sql`)
+- New nullable column `use_cases.ai_tool_other`. The `ai_tool` values stay exactly the same (ChatGPT, Claude, Copilot, Gemini, Other).
+- Check: `ai_tool = 'Other'` requires a trimmed, non-empty value of at most 50 characters; every other tool must have NULL.
+- Existing 'Other' rows without a name were set to 'Not specified' so the check could be added.
+- `protect_use_case_fields` was replaced (`create or replace`) to add `ai_tool_other` to the fields a manager may not change on other people's rows. Employee rules for `status` / `manager_comment` are unchanged.
+- No new grants or policies: the table-level grant to `authenticated` already covers the new column, and RLS policies are row-level.
+- The dashboard groups by `ai_tool` only, so these rows still count under "Other"; `ai_tool_other` is detail, not a group.
+
+## Pages
+
+### My use cases (`/my-use-cases`, built on feature/use-case-form)
+- Lists only the logged-in user's own use cases: the query filters `.eq('user_id', user.id)`, because RLS lets a manager read every row. Newest first (`created_at desc`).
+- Shows Title, AI tool (as "Other: <name>" when the tool is Other), Hours saved per week, Status and the manager comment (only if there is one). Clear empty-state message when the list is empty.
+- A short preview of Problem sits under each title (no extra column): in the table one line in small muted text, cut with an ellipsis (`truncate`); on cards at most two lines (`line-clamp-2`). No hover tooltip. The table is `table-fixed`, so a long problem text never widens it or causes horizontal scrolling.
+- `ProblemPreview` component: a small "Show more" button under the preview expands the full Problem text in the same row or card (line breaks kept with `whitespace-pre-line`, very long words wrap with `wrap-anywhere`); it then says "Show less". The button appears only when the preview is really cut off; this is re-measured with a `ResizeObserver` and on window resize. The button has `aria-expanded` and `aria-controls` and works with the keyboard (Tab, Enter / Space).
+- One form for new and edit: Title (required, max 200), Problem it solves (required, textarea), AI tool (dropdown of the five allowed values; when "Other" is chosen a required "Which tool?" text field appears right below it, trimmed, max 50; any other tool saves `ai_tool_other` = null), Department (dropdown from `departments`, pre-selected with the user's own department), Hours saved per week (number, 0 to 168).
+- The form never sends `status` or `manager_comment`. New rows get `Idea` from the database default; the `protect_use_case_fields` trigger blocks any attempt to change them.
+- Edit and delete also filter by `user_id`; if 0 rows come back the user sees "not found or not yours". RLS is the real protection.
+- Delete always asks for confirmation in a dialog first.
+- Errors are shown in plain words through `friendlyError()` in `src/lib/useCases.js`.
+- Wide screens (md, 768px and up): table. Narrow screens: one card per use case.
+- No database change was needed for this page.
 
 ## Local commands
 
