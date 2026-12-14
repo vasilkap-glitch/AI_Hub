@@ -48,6 +48,16 @@ Allowed values:
 - `ai_tool`: ChatGPT, Claude, Copilot, Gemini, Other
 - `status`: Idea, Testing, In use, Rejected (default Idea)
 
+### Database decisions (approved 2026-12-14)
+- Migrations: `20261214000001_init_schema.sql` (tables, triggers, RLS, grants) and `20261214000002_seed_departments.sql`.
+- Sign-up form has a **required Department dropdown** loaded from `departments`. The frontend sends `full_name` and `department_id` in `options.data` of `supabase.auth.signUp`.
+- `handle_new_user` trigger creates the profile: `role` is always `employee`; `full_name` from metadata (fallback: email prefix); `department_id` from metadata only if it is a valid uuid of an existing department, otherwise NULL. It never fails sign-up (dashboard-created users have no metadata).
+- `profiles.department_id` stays nullable.
+- `status` / `manager_comment` are protected by the `protect_use_case_fields` trigger (option B): employees cannot set them on insert or change them on update; managers may change only these two fields on other people's rows.
+- `role` is protected twice: column grant (`authenticated` may update only `full_name`, `department_id`) plus the `protect_profile_role` trigger. Changes made as `postgres` (Supabase dashboard / SQL Editor) are allowed.
+- `public.is_manager()` is `security definer` so policies on `profiles` do not recurse.
+- `anon` (signed-out visitors) may only SELECT `departments` (needed for the sign-up dropdown). `anon` gets nothing else.
+
 ## Local commands
 
 ```
@@ -69,7 +79,7 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - An employee must never be able to change `status` or `manager_comment`, even on their own rows. Use a trigger or database function; explain the options before writing one.
 - No user may change their own `role`. New profiles always get `employee`. The manager role is set by hand in the Supabase dashboard.
 - Managers may read all use cases and update only `status` and `manager_comment` on others' rows.
-- All logged-in users may read `departments`.
+- Everyone, including signed-out visitors, may read `departments` (for the sign-up dropdown). Signed-out visitors may read nothing else and write nothing.
 - Use only the publishable (anon) key in the frontend.
 - Never put the service_role key in the frontend, the repository or Netlify.
 
