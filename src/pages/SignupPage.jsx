@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import AuthLayout from '../components/AuthLayout'
 import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
+import PasswordInput from '../components/PasswordInput'
 
 export default function SignupPage() {
   const navigate = useNavigate()
@@ -85,15 +86,13 @@ export default function SignupPage() {
             />
           </FormField>
           <FormField label="Password" htmlFor="password" hint="At least 6 characters.">
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
               required
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
             />
           </FormField>
           <FormField label="Department" htmlFor="department">

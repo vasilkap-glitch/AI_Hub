@@ -33,7 +33,7 @@ Academy, Dec 7, 2026).
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile
 │   ├── lib/useCases.js     # AI_TOOLS, STATUSES, formatHours, friendlyError (readable error messages)
 │   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute,
-│   │                       # UseCaseForm, StatusBadge, ConfirmDialog, ...
+│   │                       # UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview, PasswordInput, ...
 │   └── pages/              # Login, Signup, MyUseCases, Review, Dashboard
 ├── supabase/
 │   └── migrations/         # all SQL: schema, triggers, RLS policies, seed data
@@ -133,6 +133,7 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - Fonts: Space Grotesk (`font-display`) for headings and big numbers, Inter (`font-sans`) for everything else.
 - Logo `public/transability_icon.svg`; the name TRANS·ABILITY is HTML text. Motto: "From scattered to clear."
 - Login and sign-up use `AuthLayout` (dark gradient, radar rings with slow sweep, brand first). The radar respects `prefers-reduced-motion`.
+- Every password field uses `PasswordInput` (`src/components/PasswordInput.jsx`): hidden by default, an eye button inside the field shows / hides the text. The button is `type="button"` (never submits), has `aria-label` "Show password" / "Hide password", is reachable with Tab and is a 44px-wide tap target; the input has right padding so the button never covers the typed text. Right before submit the field switches back to `type="password"` so browser password managers keep working. It passes `readOnly` / `onFocus` through, so the login page still is not pre-filled on load.
 - Inner pages use `AppLayout`: flat `paper` background, dark header with logo, white cards and tables with gold accents. No radar animation on inner pages.
 - Footer on every page: left "© <current year> Trans·Ability" (year computed automatically), right the GitHub repository link. The motto appears only on login and sign-up, never in the footer.
 - All text must meet WCAG AA contrast (4.5:1 for normal text). Check new color pairs before using them.
