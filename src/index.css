@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/* Trans·Ability brand tokens.
+   gold      #D4AF37  decorative only on light backgrounds (contrast 2.1:1 on white)
+   gold-text #7A5C00  gold-toned text that passes WCAG AA on white and paper */
+@theme {
+  --color-ink: #111111;
+  --color-ink-soft: #1c1c1f;
+  --color-gold: #d4af37;
+  --color-gold-bright: #e6c65a;
+  --color-gold-text: #7a5c00;
+  --color-paper: #f7f6f2;
+  --color-muted: #55524b;       /* body-muted text on white / paper */
+  --color-muted-dark: #bdb7a8;  /* muted text on ink */
+  --color-danger: #b42318;
+
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+/* ---------- Radar (login and sign-up only) ---------- */
+
+.auth-bg {
+  background:
+    radial-gradient(ellipse at 30% 45%, rgba(212, 175, 55, 0.16), transparent 55%),
+    linear-gradient(135deg, #0e0e10 0%, #17140e 55%, #2a2210 100%);
+}
+
+.radar {
+  position: relative;
+  aspect-ratio: 1 / 1;
+}
+
+.radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(212, 175, 55, 0) 0deg,
+    rgba(212, 175, 55, 0) 300deg,
+    rgba(212, 175, 55, 0.22) 360deg
+  );
+  animation: radar-spin 9s linear infinite;
+}
+
+.radar-glow {
+  position: absolute;
+  inset: 18%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.28), transparent 70%);
+  filter: blur(8px);
+}
+
+@keyframes radar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep {
+    animation: none;
+  }
+}
