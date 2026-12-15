@@ -148,7 +148,7 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - Run `npm run build` successfully before opening a pull request.
 
 ### Database changes
-- Every schema, trigger, policy or seed change is saved as SQL in `supabase/migrations/`, so the database can be rebuilt from the repository.
+- Every schema, trigger, policy or departments seed change is saved as SQL in `supabase/migrations/`, so the database can be rebuilt from the repository. The sample use cases for the dashboard are saved in `supabase/seed/sample_use_cases.sql`; it can be run again in the SQL Editor to restore the sample data.
 - Show the plan for schema and RLS changes and wait for approval before writing them.
 
 ### Design (Trans·Ability "AI radar" brand, no Würth branding)
