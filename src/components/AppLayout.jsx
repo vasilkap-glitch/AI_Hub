@@ -34,9 +34,14 @@ export default function AppLayout() {
               My use cases
             </NavLink>
             {profile?.role === 'manager' && (
-              <NavLink to="/review" className={navClass}>
-                Review
-              </NavLink>
+              <>
+                <NavLink to="/review" className={navClass}>
+                  Review
+                </NavLink>
+                <NavLink to="/dashboard" className={navClass}>
+                  Dashboard
+                </NavLink>
+              </>
             )}
           </nav>
 
