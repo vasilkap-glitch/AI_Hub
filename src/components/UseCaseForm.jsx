@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import FormField, { ErrorMessage, inputClass, secondaryButtonClass } from './FormField'
+import ManagerComment from './ManagerComment'
 import { AI_TOOLS, MAX_HOURS_PER_WEEK, MAX_OTHER_TOOL_LENGTH } from '../lib/useCases'
 
 // Form for creating and editing a use case.
@@ -177,6 +178,9 @@ export default function UseCaseForm({ initial, departments, defaultDepartmentId,
         </div>
 
         <ErrorMessage>{serverError}</ErrorMessage>
+
+        {/* Read-only: shown for context, never an input and never sent with onSave. */}
+        {isEdit && <ManagerComment text={initial.manager_comment} className="" />}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onCancel} disabled={saving} className={secondaryButtonClass}>

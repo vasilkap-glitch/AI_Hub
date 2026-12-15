@@ -85,7 +85,7 @@ Allowed values:
 - Edit and delete also filter by `user_id`; if 0 rows come back the user sees "not found or not yours". RLS is the real protection.
 - Delete always asks for confirmation in a dialog first.
 - Errors are shown in plain words through `friendlyError()` in `src/lib/useCases.js`.
-- Wide screens (md, 768px and up): table. Narrow screens: one card per use case.
+- Wide screens (md, 768px and up): table. Narrow screens: one card per use case. While an existing use case is being edited it is hidden from the list below the form, and the form shows its manager comment read-only (`ManagerComment`, never sent on save).
 - No database change was needed for this page.
 
 ### Review (`/review`, built on feature/manager-review)
