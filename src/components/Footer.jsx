@@ -1,13 +1,13 @@
 import { GITHUB_URL } from '../config'
 
 // dark = login / sign-up, light = inner pages
-export default function Footer({ variant = 'light' }) {
+export default function Footer({ variant = 'light', className = '' }) {
   const dark = variant === 'dark'
   return (
     <footer
       className={`px-4 py-4 text-sm ${
         dark ? 'text-muted-dark' : 'border-t border-black/10 bg-white text-muted'
-      }`}
+      } ${className}`}
     >
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-1 text-center sm:flex-row sm:justify-between sm:text-left">
         <p>

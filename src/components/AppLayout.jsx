@@ -19,7 +19,7 @@ export default function AppLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      <header className="border-b-2 border-gold bg-ink text-paper">
+      <header className="sticky top-0 z-40 border-b-2 border-gold bg-ink text-paper">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
           <NavLink to="/my-use-cases" className="flex items-center gap-3">
             <img src="/transability_icon.svg" alt="" className="h-9 w-9 rounded-lg ring-1 ring-gold/40" />
@@ -67,7 +67,7 @@ export default function AppLayout() {
         <Outlet />
       </main>
 
-      <Footer variant="light" />
+      <Footer variant="dark" className="sticky bottom-0 z-40 border-t-2 border-gold bg-ink" />
     </div>
   )
 }
