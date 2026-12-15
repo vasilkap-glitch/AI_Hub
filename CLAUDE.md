@@ -33,8 +33,9 @@ Academy, Dec 7, 2026).
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile
 │   ├── lib/useCases.js     # AI_TOOLS, STATUSES, formatHours, friendlyError (readable error messages)
 │   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute,
-│   │                       # UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview, PasswordInput, ...
-│   └── pages/              # Login, Signup, MyUseCases, Review, Dashboard
+│   │                       # ManagerRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
+│   │                       # PasswordInput, ...
+│   └── pages/              # LoginPage, SignupPage, MyUseCasesPage, ReviewPage, Dashboard (planned)
 ├── supabase/
 │   └── migrations/         # all SQL: schema, triggers, RLS policies, seed data
 └── .claude/
@@ -85,6 +86,18 @@ Allowed values:
 - Delete always asks for confirmation in a dialog first.
 - Errors are shown in plain words through `friendlyError()` in `src/lib/useCases.js`.
 - Wide screens (md, 768px and up): table. Narrow screens: one card per use case.
+- No database change was needed for this page.
+
+### Review (`/review`, built on feature/manager-review)
+- For managers only. Lists ALL use cases from all employees, newest first (`created_at desc`). Author and department names come through the foreign keys: `profiles(full_name)` and `departments(name)` in the same select.
+- Shows Author, Department, Title, a Problem preview (`ProblemPreview`), AI tool (`formatAiTool`), Hours saved per week (`formatHours`), Status (`StatusBadge`) and the manager comment.
+- Two filters above the list: Status (All + the four statuses) and Department (All + the `departments` table). Filtering happens in the browser on the loaded list. A count says "Showing X of Y"; when nothing matches there is a clear message and a "Clear filters" button.
+- Each row or card has its own small form: Status dropdown, Manager comment textarea (max 500 characters in the UI; the database allows 1000) and a Save button. Save is disabled until something changed.
+- The update sends ONLY `status` and `manager_comment`: `.update({ status, manager_comment }).eq('id', id).select('id')`. The comment is trimmed; an empty comment is saved as null. An error is shown through `friendlyError()`; 0 rows back shows "not found or you are not allowed to change it". Nothing is shown as saved unless the database confirmed it. After a successful save the row updates in place and "Saved" appears next to the button.
+- Wide screens (md, 768px and up): table with columns Author, Use case, Review; from lg (1024px) AI tool and Hours / week get their own columns, between 768 and 1024px they are shown in one line under the title. Narrow screens: one card per use case. No horizontal scrolling.
+- `ManagerRoute` (`src/components/ManagerRoute.jsx`) sits inside `ProtectedRoute` and `AppLayout`. It waits for `loading` and the profile, then sends anyone whose `profile.role` is not `manager` to `/my-use-cases`. The "Review" link in the header is shown only to managers.
+- **The frontend check is only for comfort.** The real protection is in the database: the `use_cases_select_manager` / `use_cases_update_manager` policies (via `is_manager()`) and the `protect_use_case_fields` trigger. An employee who calls the API directly still cannot read other people's rows or change `status` / `manager_comment`.
+- After login everyone still lands on `/my-use-cases`, managers included.
 - No database change was needed for this page.
 
 ## Local commands

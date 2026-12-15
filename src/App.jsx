@@ -2,9 +2,11 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import PublicOnlyRoute from './components/PublicOnlyRoute'
 import AppLayout from './components/AppLayout'
+import ManagerRoute from './components/ManagerRoute'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import MyUseCasesPage from './pages/MyUseCasesPage'
+import ReviewPage from './pages/ReviewPage'
 
 export default function App() {
   return (
@@ -17,6 +19,9 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/my-use-cases" element={<MyUseCasesPage />} />
+          <Route element={<ManagerRoute />}>
+            <Route path="/review" element={<ReviewPage />} />
+          </Route>
         </Route>
       </Route>
 

@@ -1,0 +1,20 @@
+import { Navigate, Outlet } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
+
+// Manager-only pages. This check is only for comfort (an employee is sent back to their own page);
+// the real protection is the database: RLS policies and the protect_use_case_fields trigger.
+export default function ManagerRoute() {
+  const { session, profile, loading } = useAuth()
+
+  // Right after login the profile arrives a moment after the session.
+  // Wait for it, so a manager is not sent away while it is still loading.
+  if (loading || (session && !profile)) {
+    return (
+      <p role="status" aria-live="polite" className="text-muted">
+        Checking your access…
+      </p>
+    )
+  }
+  if (profile?.role !== 'manager') return <Navigate to="/my-use-cases" replace />
+  return <Outlet />
+}

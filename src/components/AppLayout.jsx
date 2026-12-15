@@ -33,6 +33,11 @@ export default function AppLayout() {
             <NavLink to="/my-use-cases" className={navClass}>
               My use cases
             </NavLink>
+            {profile?.role === 'manager' && (
+              <NavLink to="/review" className={navClass}>
+                Review
+              </NavLink>
+            )}
           </nav>
 
           <div className="ml-auto flex items-center gap-3">
