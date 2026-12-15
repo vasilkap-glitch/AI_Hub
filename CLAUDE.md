@@ -32,10 +32,12 @@ Academy, Dec 7, 2026).
 │   ├── lib/supabase.js     # the single Supabase client
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile
 │   ├── lib/useCases.js     # AI_TOOLS, STATUSES, formatHours, friendlyError (readable error messages)
+│   ├── lib/dashboard.js    # pure functions behind the dashboard cards
 │   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute,
 │   │                       # ManagerRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
 │   │                       # PasswordInput, ...
-│   └── pages/              # LoginPage, SignupPage, MyUseCasesPage, ReviewPage, Dashboard (planned)
+│   ├── components/dashboard/  # one component per dashboard card
+│   └── pages/              # LoginPage, SignupPage, MyUseCasesPage, ReviewPage, DashboardPage
 ├── supabase/
 │   └── migrations/         # all SQL: schema, triggers, RLS policies, seed data
 └── .claude/
@@ -99,6 +101,14 @@ Allowed values:
 - **The frontend check is only for comfort.** The real protection is in the database: the `use_cases_select_manager` / `use_cases_update_manager` policies (via `is_manager()`) and the `protect_use_case_fields` trigger. An employee who calls the API directly still cannot read other people's rows or change `status` / `manager_comment`.
 - After login everyone still lands on `/my-use-cases`, managers included.
 - No database change was needed for this page.
+
+### Dashboard (`/dashboard`, built on feature/dashboard)
+- Manager-only (`ManagerRoute`, "Dashboard" link next to "Review"); the real protection is the `use_cases_select_manager` policy. Built with the `new-dashboard-card` skill (`.claude/skills/new-dashboard-card/SKILL.md`).
+- `DashboardPage` loads `use_cases` (`status, hours_saved_per_week, ai_tool, department_id, departments(name)`) and `departments` once; every card is computed in the browser by the pure functions in `src/lib/dashboard.js`. Loading, error (`friendlyError` + "Try again") and empty ("No use cases yet") are handled. No database change.
+- Total hours saved per week: the sum of `hours_saved_per_week` for status In use only, as one big number.
+- Use cases per status: the count for each of the four `STATUSES`, with `StatusBadge` and a bar; a status with no records shows 0.
+- Hours saved per week by department: every department (also with 0 h) in grid rows with two columns, "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
+- Most used AI tools: the count per `ai_tool` (all statuses; "Other" is one group), most used first, ties in `AI_TOOLS` order; a tool with no records shows 0.
 
 ## Local commands
 
