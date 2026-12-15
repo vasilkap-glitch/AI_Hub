@@ -9,9 +9,9 @@ export default function Footer({ variant = 'light', className = '' }) {
         dark ? 'text-muted-dark' : 'border-t border-black/10 bg-white text-muted'
       } ${className}`}
     >
-      <div className="mx-auto flex max-w-6xl flex-col items-center gap-1 text-center sm:flex-row sm:justify-between sm:text-left">
+      <div className="mx-auto flex max-w-6xl flex-col items-center gap-1 text-center sm:flex-row sm:justify-start sm:gap-6 sm:text-left">
         <p>
-          © {new Date().getFullYear()} <span className={dark ? 'text-paper' : 'text-ink'}>Trans·Ability</span>
+          © {new Date().getFullYear()} <span className={dark ? 'text-paper' : 'text-ink'}>Trans·Ability™</span>
         </p>
         <a
           href={GITHUB_URL}
