@@ -7,6 +7,7 @@ import UseCaseForm from '../components/UseCaseForm'
 import StatusBadge from '../components/StatusBadge'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ProblemPreview from '../components/ProblemPreview'
+import ManagerComment from '../components/ManagerComment'
 
 const COLUMNS = 'id, title, problem, ai_tool, ai_tool_other, department_id, hours_saved_per_week, status, manager_comment, created_at'
 const NOT_FOUND = 'This use case was not found or it is not yours. Reload the page and try again.'
@@ -126,6 +127,9 @@ export default function MyUseCasesPage() {
     setDeleteError('')
   }, [])
 
+  // While an existing use case is being edited, hide it from the list below the form.
+  const visibleItems = editing && editing !== 'new' ? items.filter((item) => item.id !== editing.id) : items
+
   return (
     <div ref={topRef} className="scroll-mt-4 space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -177,8 +181,8 @@ export default function MyUseCasesPage() {
         </div>
       ) : items.length === 0 ? (
         <EmptyState onAdd={editing ? null : () => openForm('new')} />
-      ) : (
-        <UseCaseList items={items} onEdit={openForm} onDelete={setToDelete} />
+      ) : visibleItems.length === 0 ? null : (
+        <UseCaseList items={visibleItems} onEdit={openForm} onDelete={setToDelete} />
       )}
 
       {toDelete && (
@@ -218,16 +222,6 @@ function EmptyState({ onAdd }) {
         </button>
       )}
     </section>
-  )
-}
-
-function ManagerComment({ text }) {
-  if (!text) return null
-  return (
-    <div className="mt-2 rounded-lg border-l-4 border-gold bg-paper px-3 py-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-gold-text">Manager comment</p>
-      <p className="mt-0.5 whitespace-pre-line break-words text-sm text-ink">{text}</p>
-    </div>
   )
 }
 
