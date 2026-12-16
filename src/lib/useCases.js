@@ -16,6 +16,25 @@ export function formatAiTool(item) {
 // Upper limit used by the form: a week has 168 hours.
 export const MAX_HOURS_PER_WEEK = 168
 
+// Comments under a use case. The database allows 1000 characters; the form allows 500.
+export const MAX_COMMENT_LENGTH = 500
+export const COMMENT_COLUMNS = 'id, author_name, author_role, body, created_at'
+
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Europe/Skopje',
+})
+
+// "15 Dec 2026, 14:05", always in Skopje time, wherever the browser is.
+export function formatDateTime(value) {
+  return value ? dateTimeFormat.format(new Date(value)) : ''
+}
+
 export function formatHours(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return '–'

@@ -31,16 +31,19 @@ Academy, Dec 7, 2026).
 │   ├── index.css           # Tailwind + brand tokens (@theme) + radar animation
 │   ├── lib/supabase.js     # the single Supabase client
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile
-│   ├── lib/useCases.js     # AI_TOOLS, STATUSES, formatHours, friendlyError (readable error messages)
+│   ├── lib/useCases.js     # AI_TOOLS, STATUSES, formatHours, formatDateTime, friendlyError (readable error messages)
+│   ├── lib/comments.js     # addComment (insert into use_case_comments), appendComment, splitComments
 │   ├── lib/dashboard.js    # pure functions behind the dashboard cards
 │   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute,
 │   │                       # ManagerRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
-│   │                       # PasswordInput, ...
+│   │                       # CommentThread, ManagerComment, PasswordInput, ...
 │   ├── components/dashboard/  # one component per dashboard card
 │   └── pages/              # LoginPage, SignupPage, MyUseCasesPage, ReviewPage, DashboardPage
 ├── supabase/
 │   ├── migrations/         # schema, triggers, RLS policies, departments seed
-│   └── seed/               # sample_use_cases.sql: fictional sample data for the dashboard
+│   ├── seed/               # sample_use_cases.sql: fictional sample data for the dashboard;
+│   │                       # backfill_manager_comment_at.sql: one-off dates for old comments
+│   └── tests/              # comments_security.sql: run in the SQL Editor, ends with rollback, every row must be PASS
 └── .claude/
     └── skills/<skill-name>/SKILL.md
 ```
@@ -51,7 +54,8 @@ Table names are fixed by the spec. Columns may be added, never renamed.
 
 - **departments**: `id`, `name`
 - **profiles**: `id` (→ `auth.users`), `full_name`, `department_id`, `role` (`employee` | `manager`, default `employee`), `created_at`
-- **use_cases**: `id`, `user_id` (→ `profiles`), `title`, `problem`, `ai_tool`, `ai_tool_other`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `created_at`, `updated_at`
+- **use_cases**: `id`, `user_id` (→ `profiles`), `title`, `problem`, `ai_tool`, `ai_tool_other`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `manager_comment_at`, `created_at`, `updated_at`
+- **use_case_comments**: `id`, `use_case_id` (→ `use_cases`, delete cascade), `author_id` (→ `auth.users`, set null), `author_name`, `author_role`, `body`, `created_at`
 
 Allowed values:
 - `ai_tool`: ChatGPT, Claude, Copilot, Gemini, Other
@@ -76,6 +80,16 @@ Allowed values:
 - No new grants or policies: the table-level grant to `authenticated` already covers the new column, and RLS policies are row-level.
 - The dashboard groups by `ai_tool` only, so these rows still count under "Other"; `ai_tool_other` is detail, not a group.
 
+### Database decisions (2026-12-16, migration `20261216000001_add_use_case_comments.sql`)
+- New column `use_cases.manager_comment_at`. The trigger `use_cases_set_manager_comment_at` sets it to now when `manager_comment` is added or changed and to NULL when the comment is removed. A value sent by the browser is ignored. A change of `status` alone does not change it.
+- `manager_comment` and `protect_use_case_fields` are unchanged: the employee still can never change the comment.
+- New table `use_case_comments` for the comments. `body` is 1-1000 characters and not only whitespace. There is no limit on the number of comments.
+- The author and the time are locked twice: the column grant lets `authenticated` insert only `use_case_id` and `body` (anything else is refused with 42501), and the `use_case_comments_set_author` trigger fills in `author_id`, `author_name`, `author_role` and `created_at`.
+- `author_name` / `author_role` are copies made when the comment is saved, so an employee sees the manager's name without access to the manager's profile. Later name or role changes do not change old comments.
+- RLS: only the owner of the use case and managers may read and add comments. There is no update or delete grant or policy: nobody edits or deletes a comment through the app. Deleting a use case deletes its comments. `anon` gets nothing.
+- `author_id` points to `auth.users`, not `profiles`, so the API sees only one link between `use_cases` and `profiles` (the Review page uses it for the author name).
+- `supabase/seed/backfill_manager_comment_at.sql` is a one-off script that gave the old demo comments a made-up date. It was run on 2026-12-16.
+
 ## Pages
 
 ### My use cases (`/my-use-cases`, built on feature/use-case-form)
@@ -88,15 +102,32 @@ Allowed values:
 - Edit and delete also filter by `user_id`; if 0 rows come back the user sees "not found or not yours". RLS is the real protection.
 - Delete always asks for confirmation in a dialog first.
 - Errors are shown in plain words through `friendlyError()` in `src/lib/useCases.js`.
-- Wide screens (md, 768px and up): table. Narrow screens: one card per use case. While an existing use case is being edited it is hidden from the list below the form, and the form shows its manager comment read-only (`ManagerComment`, never sent on save).
+- Wide screens (md, 768px and up): table. Narrow screens: one card per use case. While an existing use case is being edited it is hidden from the list below the form, and its comments are part of the edit form.
+- Edit mode has exactly one "Save changes" and one "Cancel", at the very bottom. Order: the fields, the manager comment (read-only) and the comments (`CommentList`), an always visible empty field "Your comment (optional)" (`CommentField`, max 500 characters), the buttons. There is no "Add comment" here and no nested form. "Save changes" saves the use case first and then, if the field is not empty, adds the comment to `use_case_comments`; then edit mode closes. If only the use case is saved, edit mode stays open, the message says so and the typed text stays. "Cancel" discards both. The form still never sends `status` or `manager_comment`.
 - No database change was needed for this page.
+
+### Comments under a use case (`CommentThread`, built on feature/comments)
+- The same pattern in the "My use cases" list and in "Review" (edit mode in "My use cases" is different, see above). Closed: the manager comment with its date and time (`ManagerComment`, read-only, only when there is one), the comments from oldest to newest, and the "Add comment" button. Open: the button is replaced by one field ("Your comment", max 500 characters) with exactly one "Save" button and "Cancel".
+- Each comment shows the name, role, date and time. `formatDateTime` in `src/lib/useCases.js` always uses the 24-hour format and Europe/Skopje, e.g. "15 Dec 2026, 14:05".
+- Only the newest 10 comments are shown; "+ Show earlier comments (N)" opens all older ones.
+- Old versions of the manager comment are stored as comments but are not shown in the thread and do not count toward the newest 10. `splitComments` in `src/lib/comments.js` finds them: written by a manager and starting with "Previous manager comment (". `ManagerComment` shows them inside its box, under the current text, collapsed behind "Previous versions (N)", newest first, each with its old date and time and text in smaller grey text. The same on both pages and in edit mode.
+- The comments come in the same query as the use cases (`use_case_comments(...)`), so the migration must be in the database before this code is deployed. New comments from other people appear after a page reload.
+- `addComment` in `src/lib/comments.js` sends only `use_case_id` and `body` (trimmed). An empty comment is rejected. If saving fails the typed text stays in the field.
+- In "My use cases" the text always goes to the thread, also when the user is a manager. In "Review" see the rules below.
+- In the table the comments are a second row under the use case (one `<tbody>` per use case); on cards they are inside the card.
+- The delete dialog says "together with all its comments" when there are any.
 
 ### Review (`/review`, built on feature/manager-review)
 - For managers only. Lists ALL use cases from all employees, newest first (`created_at desc`). Author and department names come through the foreign keys: `profiles(full_name)` and `departments(name)` in the same select.
 - Shows Author, Department, Title, a Problem preview (`ProblemPreview`), AI tool (`formatAiTool`), Hours saved per week (`formatHours`), Status (`StatusBadge`) and the manager comment.
 - Two filters above the list: Status (All + the four statuses) and Department (All + the `departments` table). Filtering happens in the browser on the loaded list. A count says "Showing X of Y"; when nothing matches there is a clear message and a "Clear filters" button.
-- Each row or card has its own small form: Status dropdown, Manager comment textarea (max 500 characters in the UI; the database allows 1000) and a Save button. Save is disabled until something changed.
-- The update sends ONLY `status` and `manager_comment`: `.update({ status, manager_comment }).eq('id', id).select('id')`. The comment is trimmed; an empty comment is saved as null. An error is shown through `friendlyError()`; 0 rows back shows "not found or you are not allowed to change it". Nothing is shown as saved unless the database confirmed it. After a successful save the row updates in place and "Saved" appears next to the button.
+- The Review column has only the Status dropdown, without a Save button. Choosing another status opens the comment field under that row and is only a draft until Save. A comment is then required: without it nothing is saved and the message is "Write a comment to change the status." Cancel restores the old status.
+- The single Save stores the comment and the status (if it was changed). If `manager_comment` is NULL the text becomes `manager_comment`, in one update together with the status, so both are saved or none; the update has `.is('manager_comment', null)` so it never overwrites a comment another manager wrote in the meantime. Otherwise the text is added to `use_case_comments`.
+- With an existing manager comment there are two requests, the status first and then the comment. If only the status is saved, the message says so, the typed text stays, and Save sends only the comment. The row stays visible until then even if it no longer matches the filters (`hasUnsavedComment`).
+- "Edit" next to the manager comment (Review only, table and cards) opens the field in place of the comment, filled with the current text (max 500 characters), with one Save and Cancel. Only one field is open at a time: "Add comment" is hidden while editing, and "Edit" is hidden while the comment field is open.
+- Saving an edited manager comment never loses the old text. First `Previous manager comment (<date and time>): <old text>` is added to `use_case_comments`; if that fails, `manager_comment` is not changed. Then the new text and the status (if it was changed) are saved in one update, which has `.eq('manager_comment_at', ...)` so it never overwrites an edit made by another manager in the meantime. If the second step fails, the message says what was saved, the typed text stays, and pressing Save again does not add the old text twice.
+- The manager comment cannot be empty or removed on this page. If the text did not change, nothing is added to the comments; a status change together with an unchanged text is refused with "Change the comment to change the status."
+- Updates send ONLY `status` and `manager_comment`; `manager_comment_at` comes back from the database. Errors are shown through `friendlyError()`. Nothing is shown as saved unless the database confirmed it.
 - Wide screens (md, 768px and up): table with columns Author, Use case, Review; from lg (1024px) AI tool and Hours / week get their own columns, between 768 and 1024px they are shown in one line under the title. Narrow screens: one card per use case. No horizontal scrolling.
 - `ManagerRoute` (`src/components/ManagerRoute.jsx`) sits inside `ProtectedRoute` and `AppLayout`. It waits for `loading` and the profile, then sends anyone whose `profile.role` is not `manager` to `/my-use-cases`. The "Review" link in the header is shown only to managers.
 - **The frontend check is only for comfort.** The real protection is in the database: the `use_cases_select_manager` / `use_cases_update_manager` policies (via `is_manager()`) and the `protect_use_case_fields` trigger. An employee who calls the API directly still cannot read other people's rows or change `status` / `manager_comment`.
@@ -132,6 +163,7 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - An employee must never be able to change `status` or `manager_comment`, even on their own rows. Use a trigger or database function; explain the options before writing one.
 - No user may change their own `role`. New profiles always get `employee`. The manager role is set by hand in the Supabase dashboard.
 - Managers may read all use cases and update only `status` and `manager_comment` on others' rows.
+- Only the owner of a use case and managers may read and add comments under it. Nobody may edit or delete a comment through the app. The author, role and time of a comment are always set by the database.
 - Everyone, including signed-out visitors, may read `departments` (for the sign-up dropdown). Signed-out visitors may read nothing else and write nothing.
 - Use only the publishable (anon) key in the frontend.
 - Never put the service_role key in the frontend, the repository or Netlify.

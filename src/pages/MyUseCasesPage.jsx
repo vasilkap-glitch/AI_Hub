@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { formatAiTool, formatHours, friendlyError } from '../lib/useCases'
+import { COMMENT_COLUMNS, formatAiTool, formatHours, friendlyError } from '../lib/useCases'
+import { addComment, appendComment } from '../lib/comments'
 import { ErrorMessage } from '../components/FormField'
 import UseCaseForm from '../components/UseCaseForm'
 import StatusBadge from '../components/StatusBadge'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ProblemPreview from '../components/ProblemPreview'
-import ManagerComment from '../components/ManagerComment'
+import CommentThread from '../components/CommentThread'
 
-const COLUMNS = 'id, title, problem, ai_tool, ai_tool_other, department_id, hours_saved_per_week, status, manager_comment, created_at'
+const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, department_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, use_case_comments(${COMMENT_COLUMNS})`
 const NOT_FOUND = 'This use case was not found or it is not yours. Reload the page and try again.'
 
 // "My use cases": the logged-in user's own use cases, plus the form to add or edit one.
@@ -43,6 +44,7 @@ export default function MyUseCasesPage() {
       .select(COLUMNS)
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
+      .order('created_at', { referencedTable: 'use_case_comments', ascending: true })
     if (error) setLoadError(friendlyError(error, 'load your use cases'))
     else setItems(data)
     setLoading(false)
@@ -62,6 +64,14 @@ export default function MyUseCasesPage() {
       })
   }, [])
 
+  // Returns '' when the comment is saved, otherwise the error to show (see CommentThread).
+  const saveComment = useCallback(async (item, text) => {
+    const { comment, error } = await addComment(item.id, text)
+    if (error) return error
+    setItems((list) => appendComment(list, item.id, comment))
+    return ''
+  }, [])
+
   function openForm(target) {
     setNotice('')
     setFormError('')
@@ -74,7 +84,8 @@ export default function MyUseCasesPage() {
     setFormError('')
   }
 
-  async function handleSave(values) {
+  // comment: only when editing, '' when the optional comment field is empty.
+  async function handleSave(values, comment) {
     setSaving(true)
     setFormError('')
     const isNew = editing === 'new'
@@ -84,16 +95,27 @@ export default function MyUseCasesPage() {
       ? await supabase.from('use_cases').insert({ ...values, user_id: user.id }).select('id')
       : await supabase.from('use_cases').update(values).eq('id', editing.id).eq('user_id', user.id).select('id')
 
+    if (error || (!isNew && data.length === 0)) {
+      setSaving(false)
+      setFormError(error ? friendlyError(error, 'save this use case') : NOT_FOUND)
+      return
+    }
+
+    if (comment) {
+      const { error: commentError } = await addComment(editing.id, comment)
+      if (commentError) {
+        // Stay in edit mode: the form keeps the typed text. Saving again repeats the same values.
+        setSaving(false)
+        setFormError(
+          `Your changes to the use case were saved, but the comment was not. Your text is still here: press Save changes to try again. ${commentError}`,
+        )
+        loadUseCases()
+        return
+      }
+    }
+
     setSaving(false)
-    if (error) {
-      setFormError(friendlyError(error, 'save this use case'))
-      return
-    }
-    if (!isNew && data.length === 0) {
-      setFormError(NOT_FOUND)
-      return
-    }
-    setNotice(isNew ? 'Use case added.' : 'Changes saved.')
+    setNotice(isNew ? 'Use case added.' : comment ? 'Changes saved and comment added.' : 'Changes saved.')
     setEditing(null)
     loadUseCases()
   }
@@ -161,6 +183,7 @@ export default function MyUseCasesPage() {
         <UseCaseForm
           key={editing === 'new' ? 'new' : editing.id}
           initial={editing === 'new' ? null : editing}
+          comments={editing.use_case_comments}
           departments={departments}
           defaultDepartmentId={profile?.department_id}
           saving={saving}
@@ -182,7 +205,7 @@ export default function MyUseCasesPage() {
       ) : items.length === 0 ? (
         <EmptyState onAdd={editing ? null : () => openForm('new')} />
       ) : visibleItems.length === 0 ? null : (
-        <UseCaseList items={visibleItems} onEdit={openForm} onDelete={setToDelete} />
+        <UseCaseList items={visibleItems} onEdit={openForm} onDelete={setToDelete} onSaveComment={saveComment} />
       )}
 
       {toDelete && (
@@ -195,8 +218,8 @@ export default function MyUseCasesPage() {
           onCancel={cancelDelete}
         >
           <p>
-            “<span className="font-semibold text-ink">{toDelete.title}</span>” will be deleted permanently. This cannot
-            be undone.
+            “<span className="font-semibold text-ink">{toDelete.title}</span>” will be deleted permanently
+            {toDelete.use_case_comments?.length > 0 ? ', together with all its comments' : ''}. This cannot be undone.
           </p>
         </ConfirmDialog>
       )}
@@ -248,7 +271,7 @@ function RowActions({ item, onEdit, onDelete }) {
   )
 }
 
-function UseCaseList({ items, onEdit, onDelete }) {
+function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
   return (
     <>
       {/* Wide screens (768px and up): table */}
@@ -265,13 +288,13 @@ function UseCaseList({ items, onEdit, onDelete }) {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-black/10">
-            {items.map((item) => (
-              <tr key={item.id} className="align-top">
+          {/* One tbody per use case: the data row, and the comments below it at full width. */}
+          {items.map((item) => (
+            <tbody key={item.id} className="border-t border-black/10">
+              <tr className="align-top">
                 <td className="px-4 py-3">
                   <p className="break-words font-semibold text-ink">{item.title}</p>
                   <ProblemPreview text={item.problem} variant="table" />
-                  <ManagerComment text={item.manager_comment} />
                 </td>
                 <td className="break-words px-4 py-3 text-ink">{formatAiTool(item)}</td>
                 <td className="px-4 py-3 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week)}</td>
@@ -282,8 +305,13 @@ function UseCaseList({ items, onEdit, onDelete }) {
                   <RowActions item={item} onEdit={onEdit} onDelete={onDelete} />
                 </td>
               </tr>
-            ))}
-          </tbody>
+              <tr>
+                <td colSpan={5} className="px-4 pb-4">
+                  <CommentThread item={item} onSave={onSaveComment} />
+                </td>
+              </tr>
+            </tbody>
+          ))}
         </table>
       </div>
 
@@ -306,10 +334,10 @@ function UseCaseList({ items, onEdit, onDelete }) {
                 <dd className="mt-0.5 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week)}</dd>
               </div>
             </dl>
-            <ManagerComment text={item.manager_comment} />
             <div className="mt-3">
               <RowActions item={item} onEdit={onEdit} onDelete={onDelete} />
             </div>
+            <CommentThread item={item} onSave={onSaveComment} className="mt-4 border-t border-black/10 pt-3" />
           </li>
         ))}
       </ul>

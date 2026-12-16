@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import FormField, { ErrorMessage, inputClass, secondaryButtonClass } from './FormField'
 import ManagerComment from './ManagerComment'
+import { CommentField, CommentList } from './CommentThread'
 import { AI_TOOLS, MAX_HOURS_PER_WEEK, MAX_OTHER_TOOL_LENGTH } from '../lib/useCases'
 
 // Form for creating and editing a use case.
 // It never sends status or manager_comment: only a manager may change those,
 // and the database (trigger protect_use_case_fields) enforces that.
-export default function UseCaseForm({ initial, departments, defaultDepartmentId, saving, serverError, onSave, onCancel }) {
+// When editing, the comments and an optional comment field are part of this form, so there is one
+// "Save changes" and one "Cancel": onSave(values, comment). The comment is '' when nothing was typed.
+export default function UseCaseForm({ initial, comments, departments, defaultDepartmentId, saving, serverError, onSave, onCancel }) {
   const isEdit = Boolean(initial)
   const [title, setTitle] = useState(initial?.title ?? '')
   const [problem, setProblem] = useState(initial?.problem ?? '')
@@ -14,6 +17,7 @@ export default function UseCaseForm({ initial, departments, defaultDepartmentId,
   const [aiToolOther, setAiToolOther] = useState(initial?.ai_tool_other ?? '')
   const [departmentId, setDepartmentId] = useState(initial?.department_id ?? defaultDepartmentId ?? '')
   const [hours, setHours] = useState(initial ? String(Number(initial.hours_saved_per_week)) : '')
+  const [comment, setComment] = useState('')
   const [errors, setErrors] = useState({})
   const titleRef = useRef(null)
 
@@ -56,7 +60,7 @@ export default function UseCaseForm({ initial, departments, defaultDepartmentId,
       document.getElementById(firstId)?.focus()
       return
     }
-    onSave({
+    const values = {
       title: title.trim(),
       problem: problem.trim(),
       ai_tool: aiTool,
@@ -64,7 +68,8 @@ export default function UseCaseForm({ initial, departments, defaultDepartmentId,
       ai_tool_other: aiTool === 'Other' ? aiToolOther.trim() : null,
       department_id: departmentId,
       hours_saved_per_week: Math.round(Number(hours) * 100) / 100,
-    })
+    }
+    onSave(values, comment.trim())
   }
 
   const describedBy = (key, id) => (errors[key] ? `${id}-error` : undefined)
@@ -177,10 +182,18 @@ export default function UseCaseForm({ initial, departments, defaultDepartmentId,
           </FormField>
         </div>
 
-        <ErrorMessage>{serverError}</ErrorMessage>
+        {isEdit && (
+          <section aria-labelledby="uc-comments" className="space-y-2 border-t border-black/10 pt-4">
+            <h3 id="uc-comments" className="font-display text-lg font-bold text-ink">
+              Comments
+            </h3>
+            <ManagerComment text={initial.manager_comment} at={initial.manager_comment_at} comments={comments} />
+            <CommentList comments={comments} />
+            <CommentField label="Your comment (optional)" value={comment} onChange={setComment} readOnly={saving} />
+          </section>
+        )}
 
-        {/* Read-only: shown for context, never an input and never sent with onSave. */}
-        {isEdit && <ManagerComment text={initial.manager_comment} className="" />}
+        <ErrorMessage>{serverError}</ErrorMessage>
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onCancel} disabled={saving} className={secondaryButtonClass}>
