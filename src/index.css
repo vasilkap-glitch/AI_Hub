@@ -27,6 +27,10 @@
   --color-body: #dedede;        /* supporting text */
   --color-accent: #ff8a8a;      /* red-toned text, focus ring */
 
+  /* the small square in front of the app name */
+  --color-mark-from: #ff4d4d;
+  --color-mark-to: #990000;
+
   /* status and messages */
   --color-ok: #173d26;
   --color-ok-text: #bff0cf;
@@ -116,6 +120,14 @@ body::before {
     border-left: 3px solid var(--color-brand);
     border-radius: 8px;
     background: linear-gradient(90deg, rgba(204, 0, 0, 0.18), transparent 45%) var(--color-field);
+  }
+
+  .app-mark {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: linear-gradient(135deg, var(--color-mark-from), var(--color-mark-to));
   }
 
   /* ---------- Buttons ---------- */

@@ -3,9 +3,6 @@
 export default {
   // Brand
   'app.name': '',
-  'brand.wordmark': '',
-  'brand.name': '',
-  'brand.trademark': '',
   'brand.motto': '',
 
   // Common: words used in more than one place
