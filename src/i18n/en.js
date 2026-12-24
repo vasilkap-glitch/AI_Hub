@@ -193,7 +193,7 @@ export default {
   'dashboard.totalHoursHint': 'Hours saved per week · status {status}',
   'dashboard.perStatus': 'Use cases per status',
   'dashboard.countHint': 'Number of use cases · all statuses',
-  'dashboard.byDepartment': 'Hours saved per week by department',
+  'dashboard.byDepartment': 'Hours per week by department',
   'dashboard.byDepartmentHint': 'Hours per week: {status} only, and all statuses.',
   'dashboard.allStatuses': 'All statuses',
   'dashboard.total': 'Total',
