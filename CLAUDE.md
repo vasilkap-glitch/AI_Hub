@@ -27,12 +27,13 @@ Academy, Dec 7, 2026).
 ├── src/
 │   ├── main.jsx
 │   ├── App.jsx             # routes
-│   ├── config.js           # GitHub URL and motto
+│   ├── config.js           # GitHub URL
+│   ├── i18n/               # en.js (all texts), mk.js (Macedonian, still empty), index.jsx (LanguageProvider, useT)
 │   ├── index.css           # Tailwind + brand tokens (@theme) + radar animation
 │   ├── lib/supabase.js     # the single Supabase client
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile; hasRole (role ranks)
 │   ├── lib/statuses.js     # the seven statuses, flow order, manager transitions, isContentLocked,
-│   │                       # canAuthorDelete
+│   │                       # canAuthorDelete, statusLabel
 │   ├── lib/areas.js        # loadDepartments (departments with their areas), formatArea
 │   ├── lib/useCases.js     # AI_TOOLS, formatHours, formatDateTime, friendlyError (readable error messages)
 │   ├── lib/comments.js     # addComment (insert into use_case_comments), appendComment, splitComments
@@ -42,6 +43,8 @@ Academy, Dec 7, 2026).
 │   │                       # CommentThread, ManagerComment, PasswordInput, AreaSelect, ...
 │   ├── components/dashboard/  # one component per dashboard card
 │   └── pages/              # LoginPage, SignupPage, MyUseCasesPage, ReviewPage, DashboardPage
+├── scripts/
+│   └── check-i18n.mjs      # npm run check:i18n: missing, unused and duplicate translation keys
 ├── supabase/
 │   ├── migrations/         # schema, triggers, RLS policies, departments and areas seed
 │   ├── seed/               # sample_use_cases.sql: fictional sample data for the dashboard;
@@ -183,6 +186,7 @@ npm install        # install dependencies
 npm run dev        # start the dev server (http://localhost:5173)
 npm run build      # production build into dist/
 npm run preview    # serve the production build locally
+npm run check:i18n # check the translation keys
 ```
 
 Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and
@@ -218,6 +222,13 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 ### Database changes
 - Every schema, trigger, policy or departments seed change is saved as SQL in `supabase/migrations/`, so the database can be rebuilt from the repository. The sample use cases for the dashboard are saved in `supabase/seed/sample_use_cases.sql`; it can be run again in the SQL Editor to restore the sample data.
 - Show the plan for schema and RLS changes and wait for approval before writing them.
+
+### Text and languages
+- All text the user sees is in `src/i18n/en.js` and is read with `const { t } = useT()`: `t('common.save')`, `t('review.showing', { shown, total })`. Never write text directly in a component, also not in `aria-label`, `placeholder`, `title` or `alt`.
+- Add a new key to `en.js` and `mk.js` together (`mk.js`: `''` until it is translated; an empty text shows the English one). Reuse the `common.` keys. Write the key in the code, not a variable. Run `npm run check:i18n` before a pull request.
+- Functions in `src/lib` that return text take `t` as their last parameter (`friendlyError`, `formatHours`, `formatAiTool`, `addComment`, ...).
+- Status, role and AI tool values in the database never change. Only their names are translated: `statusLabel(status, t)`, `role.<value>`, `toolLabel(tool, t)`.
+- The language is always English for now. `LanguageProvider` keeps it in state for a later phase.
 
 ### Design (Trans·Ability "AI radar" brand, no Würth branding)
 - Interface language: English.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useT } from '../i18n'
 
 // Short preview of the Problem text with a "Show more" / "Show less" toggle.
 // variant "table": one line; variant "card": at most two lines.
@@ -10,6 +11,7 @@ const collapsedClass = {
 }
 
 export default function ProblemPreview({ text, variant = 'table' }) {
+  const { t } = useT()
   const [expanded, setExpanded] = useState(false)
   const [truncated, setTruncated] = useState(false)
   const ref = useRef(null)
@@ -58,7 +60,7 @@ export default function ProblemPreview({ text, variant = 'table' }) {
           aria-controls={id}
           className="mt-0.5 rounded text-xs font-semibold text-gold-text underline underline-offset-2 hover:text-ink"
         >
-          {expanded ? 'Show less' : 'Show more'}
+          {expanded ? t('preview.showLess') : t('preview.showMore')}
         </button>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react'
+import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 import { formatArea, loadDepartments } from '../lib/areas'
 import { hasRole, useAuth } from '../lib/auth'
@@ -10,7 +11,7 @@ import {
   friendlyError,
 } from '../lib/useCases'
 import { addComment, appendComment, isByManager, previousVersionBody } from '../lib/comments'
-import { STATUSES, managerNextStatuses } from '../lib/statuses'
+import { STATUSES, managerNextStatuses, statusLabel } from '../lib/statuses'
 import { ErrorMessage, inputClass } from '../components/FormField'
 import StatusBadge from '../components/StatusBadge'
 import ProblemPreview from '../components/ProblemPreview'
@@ -27,24 +28,25 @@ const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-go
 //   canReview: may change the status and the manager comment
 //   statuses:  the statuses that can be chosen now, besides the current one
 //   note:      why there is no status to choose, '' when there is one
-function reviewRights(item, profile, managedDepartments) {
+function reviewRights(item, profile, managedDepartments, t) {
   if (hasRole(profile, 'reviewer')) {
     return { canReview: true, statuses: STATUSES.filter((s) => s !== item.status), note: '' }
   }
   // Only role manager is left.
   if (item.profiles?.role !== 'employee') {
-    return { canReview: false, statuses: [], note: 'A reviewer decides, because the author is not an employee.' }
+    return { canReview: false, statuses: [], note: t('review.noteAuthorNotEmployee') }
   }
   if (!managedDepartments.includes(item.areas?.department_id)) {
-    return { canReview: false, statuses: [], note: 'Not in your departments.' }
+    return { canReview: false, statuses: [], note: t('review.noteOtherDepartment') }
   }
   const statuses = managerNextStatuses(item.status)
-  return { canReview: true, statuses, note: statuses.length ? '' : 'A reviewer decides the next step.' }
+  return { canReview: true, statuses, note: statuses.length ? '' : t('review.noteReviewerNext') }
 }
 
 // "Review": a manager or higher sees every use case, changes the status and writes comments.
 // Only managers and higher reach this page (ManagerRoute); the database enforces it either way.
 export default function ReviewPage() {
+  const { t } = useT()
   const { profile } = useAuth()
   const userId = profile?.id
   const [items, setItems] = useState([])
@@ -68,13 +70,13 @@ export default function ReviewPage() {
     ])
     const error = cases.error || managed.error
     if (error) {
-      setLoadError(friendlyError(error, 'load the use cases'))
+      setLoadError(friendlyError(error, t('action.loadUseCases'), t))
     } else {
       setManagedDepartments(managed.data.map((row) => row.department_id))
       setItems(cases.data)
     }
     setLoading(false)
-  }, [userId])
+  }, [userId, t])
 
   useEffect(() => {
     loadUseCases()
@@ -111,17 +113,17 @@ export default function ReviewPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold text-ink">Review</h1>
-        <p className="mt-1 text-muted">Every employee's AI use cases. Change the status where you are responsible, and leave a comment.</p>
+        <h1 className="font-display text-3xl font-bold text-ink">{t('nav.review')}</h1>
+        <p className="mt-1 text-muted">{t('review.subtitle')}</p>
       </div>
 
       <section
-        aria-label="Filters"
+        aria-label={t('review.filters')}
         className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end"
       >
         <div>
           <label htmlFor="filter-status" className="block text-sm font-medium text-ink">
-            Status
+            {t('common.status')}
           </label>
           <select
             id="filter-status"
@@ -129,17 +131,17 @@ export default function ReviewPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className={inputClass}
           >
-            <option value="">All</option>
+            <option value="">{t('review.all')}</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {statusLabel(s, t)}
               </option>
             ))}
           </select>
         </div>
         <div>
           <label htmlFor="filter-department" className="block text-sm font-medium text-ink">
-            Department
+            {t('common.department')}
           </label>
           <select
             id="filter-department"
@@ -147,7 +149,7 @@ export default function ReviewPage() {
             onChange={(e) => setDepartmentFilter(e.target.value)}
             className={inputClass}
           >
-            <option value="">All</option>
+            <option value="">{t('review.all')}</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name_en}
@@ -157,37 +159,39 @@ export default function ReviewPage() {
         </div>
         {!loading && !loadError && (
           <p role="status" aria-live="polite" className="text-sm text-muted sm:col-span-2 lg:col-span-1 lg:pb-2.5">
-            Showing <span className="font-semibold text-ink">{filtered.length}</span> of{' '}
-            <span className="font-semibold text-ink">{items.length}</span>
+            {t('review.showing', {
+              shown: <span className="font-semibold text-ink">{filtered.length}</span>,
+              total: <span className="font-semibold text-ink">{items.length}</span>,
+            })}
           </p>
         )}
       </section>
 
       {loading ? (
-        <p className="text-muted">Loading use cases…</p>
+        <p className="text-muted">{t('review.loading')}</p>
       ) : loadError ? (
         <div className="space-y-3">
           <ErrorMessage>{loadError}</ErrorMessage>
           <button type="button" onClick={loadUseCases} className="text-sm font-semibold text-gold-text underline">
-            Try again
+            {t('common.tryAgain')}
           </button>
         </div>
       ) : items.length === 0 ? (
-        <EmptyState title="No use cases yet" text="No employee has logged an AI use case so far." />
+        <EmptyState title={t('common.noUseCases')} text={t('review.emptyText')} />
       ) : filtered.length === 0 ? (
-        <EmptyState title="Nothing matches these filters" text="Try another status or department.">
+        <EmptyState title={t('review.noMatchTitle')} text={t('review.noMatchText')}>
           <button
             type="button"
             onClick={clearFilters}
             className="mt-5 inline-flex items-center justify-center rounded-lg bg-ink px-4 py-2.5 font-semibold text-gold-bright transition hover:bg-ink-soft"
           >
-            Clear filters
+            {t('review.clearFilters')}
           </button>
         </EmptyState>
       ) : (
         <ReviewList
           items={filtered}
-          rightsFor={(item) => reviewRights(item, profile, managedDepartments)}
+          rightsFor={(item) => reviewRights(item, profile, managedDepartments, t)}
           onSaved={handleSaved}
           onCommentAdded={handleCommentAdded}
         />
@@ -206,13 +210,13 @@ function EmptyState({ title, text, children }) {
   )
 }
 
-function authorName(item) {
-  return item.profiles?.full_name || 'Unknown author'
+function authorName(item, t) {
+  return item.profiles?.full_name || t('review.unknownAuthor')
 }
 
 // Changes one use case. It sends ONLY status and manager_comment; the database trigger blocks
 // anything else. Returns { saved } with the values from the database, or { error }.
-async function updateUseCase(item, changes) {
+async function updateUseCase(item, changes, t) {
   let query = supabase.from('use_cases').update(changes).eq('id', item.id)
   // Never overwrite a comment that another manager wrote or edited after this page was loaded.
   if ('manager_comment' in changes) {
@@ -222,9 +226,9 @@ async function updateUseCase(item, changes) {
         : query.eq('manager_comment_at', item.manager_comment_at)
   }
   const { data, error } = await query.select('id, manager_comment_at') // the date is set by the database
-  if (error) return { error: friendlyError(error, 'change this use case') }
+  if (error) return { error: friendlyError(error, t('action.changeUseCase'), t) }
   if (data.length === 0) {
-    return { error: 'This use case has changed, was not found, or you are not allowed to change it. Reload the page.' }
+    return { error: t('review.changedMeanwhile') }
   }
   return {
     saved: 'manager_comment' in changes ? { ...changes, manager_comment_at: data[0].manager_comment_at } : changes,
@@ -235,6 +239,7 @@ async function updateUseCase(item, changes) {
 // The chosen status is only a draft until Save in the comment field stores it with the comment.
 // rights: see reviewRights.
 function useReview(item, rights, onSaved, onCommentAdded) {
+  const { t } = useT()
   const [statusDraft, setStatusDraft] = useState(null)
   const [saving, setSaving] = useState(false)
 
@@ -249,8 +254,8 @@ function useReview(item, rights, onSaved, onCommentAdded) {
       const { saved, error } = await updateUseCase(item, {
         manager_comment: text,
         ...(statusDraft && { status: statusDraft }),
-      })
-      if (error) return `Nothing was saved. ${error}`
+      }, t)
+      if (error) return t('review.nothingSaved', { error })
       setStatusDraft(null)
       onSaved(item.id, saved)
       return ''
@@ -259,16 +264,16 @@ function useReview(item, rights, onSaved, onCommentAdded) {
     // Otherwise the comment goes to the thread. The status is saved first: if the comment then
     // fails, pressing Save again sends only the comment, so nothing is saved twice.
     if (statusDraft) {
-      const { saved, error } = await updateUseCase(item, { status: statusDraft })
-      if (error) return `Nothing was saved. ${error}`
+      const { saved, error } = await updateUseCase(item, { status: statusDraft }, t)
+      if (error) return t('review.nothingSaved', { error })
       setStatusDraft(null)
       onSaved(item.id, { ...saved, hasUnsavedComment: true })
     }
-    const { comment, error } = await addComment(item.id, text)
+    const { comment, error } = await addComment(item.id, text, t)
     if (error) {
       return statusDraft
-        ? `The status was changed to “${statusDraft}”, but the comment was not saved. Your text is still here: press Save to try again. ${error}`
-        : `The comment was not saved. ${error}`
+        ? t('review.onlyStatusSaved', { status: statusLabel(statusDraft, t), error })
+        : t('review.commentNotSaved', { error })
     }
     onCommentAdded(item.id, comment)
     onSaved(item.id, { hasUnsavedComment: false })
@@ -280,27 +285,27 @@ function useReview(item, rights, onSaved, onCommentAdded) {
   async function saveManagerComment(text) {
     if (text === item.manager_comment.trim()) {
       // Same rule as for a new comment: a status change needs a new text.
-      return statusDraft ? 'Change the comment to change the status.' : ''
+      return statusDraft ? t('review.changeCommentFirst') : ''
     }
-    if (text.length > MAX_COMMENT_LENGTH) return `The comment can be at most ${MAX_COMMENT_LENGTH} characters.`
+    if (text.length > MAX_COMMENT_LENGTH) return t('review.commentTooLong', { max: MAX_COMMENT_LENGTH })
 
     const oldText = previousVersionBody(item.manager_comment_at, item.manager_comment)
     // Already there when an earlier Save kept the old text but could not save the new one.
     const alreadyKept = item.use_case_comments.some((c) => isByManager(c) && c.body === oldText)
     if (!alreadyKept) {
-      const { comment, error } = await addComment(item.id, oldText)
-      if (error) return `Nothing was saved: the old manager comment could not be kept in the previous versions. ${error}`
+      const { comment, error } = await addComment(item.id, oldText, t)
+      if (error) return t('review.oldCommentNotKept', { error })
       onCommentAdded(item.id, comment)
     }
 
     const { saved, error } = await updateUseCase(item, {
       manager_comment: text,
       ...(statusDraft && { status: statusDraft }),
-    })
+    }, t)
     if (error) {
-      return `The old text was added to the previous versions, but ${
-        statusDraft ? 'the manager comment and the status were' : 'the manager comment was'
-      } not changed. Your text is still here: press Save to try again. The old text will not be added twice. ${error}`
+      return statusDraft
+        ? t('review.commentAndStatusNotChanged', { error })
+        : t('review.commentNotChanged', { error })
     }
     setStatusDraft(null)
     onSaved(item.id, saved)
@@ -343,11 +348,12 @@ function useReview(item, rights, onSaved, onCommentAdded) {
 }
 
 function StatusSelect({ value, options, onChange, disabled }) {
+  const { t } = useT()
   const id = useId()
   return (
     <div>
       <label htmlFor={id} className={labelClass}>
-        Status
+        {t('common.status')}
       </label>
       <select
         id={id}
@@ -358,7 +364,7 @@ function StatusSelect({ value, options, onChange, disabled }) {
       >
         {options.map((s) => (
           <option key={s} value={s}>
-            {s}
+            {statusLabel(s, t)}
           </option>
         ))}
       </select>
@@ -367,6 +373,7 @@ function StatusSelect({ value, options, onChange, disabled }) {
 }
 
 function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
+  const { t } = useT()
   return (
     <>
       {/* Wide screens (768px and up): table. AI tool and Hours get their own columns from 1024px;
@@ -375,11 +382,11 @@ function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
         <table className="w-full table-fixed text-left text-sm">
           <thead className="bg-ink text-xs uppercase tracking-wider text-gold-bright">
             <tr>
-              <th scope="col" className="w-36 px-4 py-3 font-semibold">Author</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Use case</th>
-              <th scope="col" className="hidden w-28 px-4 py-3 font-semibold lg:table-cell">AI tool</th>
-              <th scope="col" className="hidden w-36 px-4 py-3 font-semibold lg:table-cell">Hours / week</th>
-              <th scope="col" className="w-56 px-4 py-3 font-semibold">Review</th>
+              <th scope="col" className="w-36 px-4 py-3 font-semibold">{t('review.columnAuthor')}</th>
+              <th scope="col" className="px-4 py-3 font-semibold">{t('review.columnUseCase')}</th>
+              <th scope="col" className="hidden w-28 px-4 py-3 font-semibold lg:table-cell">{t('common.aiTool')}</th>
+              <th scope="col" className="hidden w-36 px-4 py-3 font-semibold lg:table-cell">{t('common.hoursPerWeek')}</th>
+              <th scope="col" className="w-56 px-4 py-3 font-semibold">{t('review.columnReview')}</th>
             </tr>
           </thead>
           {items.map((item) => (
@@ -400,12 +407,13 @@ function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
 
 // One tbody per use case: the data row, and the comments below it.
 function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
+  const { t } = useT()
   const { select, thread } = useReview(item, rights, onSaved, onCommentAdded)
   return (
     <tbody className="border-t border-black/10">
       <tr className="align-top">
         <td className="px-4 py-3">
-          <p className="break-words font-semibold text-ink">{authorName(item)}</p>
+          <p className="break-words font-semibold text-ink">{authorName(item, t)}</p>
           <p className="mt-0.5 break-words text-xs text-muted">{formatArea(item.areas)}</p>
         </td>
         <td className="px-4 py-3">
@@ -414,13 +422,16 @@ function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
             <StatusBadge status={item.status} />
           </div>
           <p className="mt-0.5 break-words text-xs text-muted lg:hidden">
-            {formatAiTool(item)} · {formatHours(item.hours_saved_per_week)} / week
+            {t('review.toolAndHours', {
+              tool: formatAiTool(item, t),
+              hours: formatHours(item.hours_saved_per_week, t),
+            })}
           </p>
           <ProblemPreview text={item.problem} variant="table" />
         </td>
-        <td className="hidden break-words px-4 py-3 text-ink lg:table-cell">{formatAiTool(item)}</td>
+        <td className="hidden break-words px-4 py-3 text-ink lg:table-cell">{formatAiTool(item, t)}</td>
         <td className="hidden px-4 py-3 font-display font-semibold text-ink lg:table-cell">
-          {formatHours(item.hours_saved_per_week)}
+          {formatHours(item.hours_saved_per_week, t)}
         </td>
         <td className="px-4 py-3">{select}</td>
       </tr>
@@ -436,6 +447,7 @@ function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
 }
 
 function ReviewCard({ item, rights, onSaved, onCommentAdded }) {
+  const { t } = useT()
   const { select, thread } = useReview(item, rights, onSaved, onCommentAdded)
   return (
     <li className="rounded-2xl border-t-4 border-gold bg-white p-4 shadow-sm ring-1 ring-black/5">
@@ -446,20 +458,20 @@ function ReviewCard({ item, rights, onSaved, onCommentAdded }) {
       <ProblemPreview text={item.problem} variant="card" />
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
         <div>
-          <dt className={labelClass}>Author</dt>
-          <dd className="mt-0.5 break-words text-ink">{authorName(item)}</dd>
+          <dt className={labelClass}>{t('review.columnAuthor')}</dt>
+          <dd className="mt-0.5 break-words text-ink">{authorName(item, t)}</dd>
         </div>
         <div>
-          <dt className={labelClass}>Area</dt>
+          <dt className={labelClass}>{t('common.area')}</dt>
           <dd className="mt-0.5 break-words text-ink">{formatArea(item.areas)}</dd>
         </div>
         <div>
-          <dt className={labelClass}>AI tool</dt>
-          <dd className="mt-0.5 break-words text-ink">{formatAiTool(item)}</dd>
+          <dt className={labelClass}>{t('common.aiTool')}</dt>
+          <dd className="mt-0.5 break-words text-ink">{formatAiTool(item, t)}</dd>
         </div>
         <div>
-          <dt className={labelClass}>Hours / week</dt>
-          <dd className="mt-0.5 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week)}</dd>
+          <dt className={labelClass}>{t('common.hoursPerWeek')}</dt>
+          <dd className="mt-0.5 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week, t)}</dd>
         </div>
       </dl>
       <div className="mt-4 border-t border-black/10 pt-3">{select}</div>

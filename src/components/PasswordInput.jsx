@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useT } from '../i18n'
 import { inputClass } from './FormField'
 
 // Password field with an eye button that shows / hides the text.
@@ -8,6 +9,7 @@ import { inputClass } from './FormField'
 //   so browser password managers still recognise it and offer to save it.
 // All other props (id, autoComplete, readOnly, onFocus, value, ...) go to the <input>.
 export default function PasswordInput({ ref, className = '', ...props }) {
+  const { t } = useT()
   const [visible, setVisible] = useState(false)
   const inputRef = useRef(null)
 
@@ -44,7 +46,7 @@ export default function PasswordInput({ ref, className = '', ...props }) {
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-label={visible ? t('password.hide') : t('password.show')}
         aria-controls={props.id}
         className="absolute top-1 right-0 bottom-0 flex w-11 items-center justify-center rounded-r-lg text-muted transition hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold"
       >

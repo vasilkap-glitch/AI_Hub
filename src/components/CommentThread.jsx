@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useT } from '../i18n'
 import { MAX_COMMENT_LENGTH, formatDateTime } from '../lib/useCases'
 import { splitComments } from '../lib/comments'
 import { ErrorMessage, inputClass } from './FormField'
@@ -6,8 +7,6 @@ import ManagerComment from './ManagerComment'
 
 // How many comments are visible before the user opens the earlier ones.
 const NEWEST_COUNT = 10
-
-const ROLE_LABELS = { employee: 'Employee', manager: 'Manager', reviewer: 'Reviewer', admin: 'Admin' }
 
 // The comments under one use case: the manager comment on top (read-only), then the thread from
 // oldest to newest, then "Add comment". That button is replaced by the comment field with Save and Cancel.
@@ -26,6 +25,7 @@ export default function CommentThread({
   statusDraft = null,
   className = '',
 }) {
+  const { t } = useT()
   const [openedBy, setOpenedBy] = useState(null) // null = closed, 'button', 'status' or 'edit'
 
   useEffect(() => {
@@ -37,12 +37,12 @@ export default function CommentThread({
   }
 
   return (
-    <section aria-label={`Comments on “${item.title}”`} className={`max-w-3xl space-y-2 ${className}`}>
+    <section aria-label={t('comments.sectionLabel', { title: item.title })} className={`max-w-3xl space-y-2 ${className}`}>
       {openedBy === 'edit' ? (
         <CommentForm
-          label="Manager comment"
+          label={t('common.managerComment')}
           initialText={item.manager_comment}
-          emptyMessage="The manager comment cannot be empty."
+          emptyMessage={t('comments.managerEmpty')}
           takeFocus
           onSave={(text) => onSaveManagerComment(item, text)}
           onClose={close}
@@ -54,7 +54,7 @@ export default function CommentThread({
           at={item.manager_comment_at}
           comments={item.use_case_comments}
           onEdit={onSaveManagerComment && !openedBy ? () => setOpenedBy('edit') : undefined}
-          editLabel={`Edit manager comment on “${item.title}”`}
+          editLabel={t('comments.editManagerLabel', { title: item.title })}
         />
       )}
 
@@ -62,8 +62,8 @@ export default function CommentThread({
 
       {(openedBy === 'button' || openedBy === 'status') && (
         <CommentForm
-          label="Your comment"
-          emptyMessage={statusDraft ? 'Write a comment to change the status.' : 'Write a comment first.'}
+          label={t('comments.yourComment')}
+          emptyMessage={statusDraft ? t('comments.missingForStatus') : t('comments.missing')}
           takeFocus={openedBy === 'button'}
           onSave={(text) => onSave(item, text)}
           onClose={close}
@@ -74,10 +74,10 @@ export default function CommentThread({
         <button
           type="button"
           onClick={() => setOpenedBy('button')}
-          aria-label={`Add comment to “${item.title}”`}
+          aria-label={t('comments.addLabel', { title: item.title })}
           className="rounded-md border border-black/20 bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-paper"
         >
-          Add comment
+          {t('comments.add')}
         </button>
       )}
     </section>
@@ -87,6 +87,7 @@ export default function CommentThread({
 // The comments from oldest to newest: the newest 10, and a button that opens the earlier ones.
 // Old versions of the manager comment are left out; ManagerComment shows them.
 export function CommentList({ comments }) {
+  const { t } = useT()
   const [showAll, setShowAll] = useState(false)
   const listRef = useRef(null)
 
@@ -108,12 +109,12 @@ export function CommentList({ comments }) {
           onClick={showEarlier}
           className="rounded text-sm font-semibold text-gold-text underline underline-offset-2 hover:text-ink"
         >
-          + Show earlier comments ({hiddenCount})
+          {t('comments.showEarlier', { count: hiddenCount })}
         </button>
       )}
 
       {visible.length > 0 && (
-        <ul ref={listRef} tabIndex={-1} aria-label="Comments" className="space-y-2">
+        <ul ref={listRef} tabIndex={-1} aria-label={t('common.comments')} className="space-y-2">
           {visible.map((comment) => (
             <Comment key={comment.id} comment={comment} />
           ))}
@@ -124,11 +125,12 @@ export function CommentList({ comments }) {
 }
 
 function Comment({ comment }) {
+  const { t } = useT()
   return (
     <li className="rounded-lg border border-black/10 bg-white px-3 py-2">
       <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
         <span className="min-w-0 text-sm font-semibold text-ink wrap-anywhere">{comment.author_name}</span>
-        <span className="font-semibold text-gold-text">{ROLE_LABELS[comment.author_role]}</span>
+        <span className="font-semibold text-gold-text">{t(`role.${comment.author_role}`)}</span>
         <time dateTime={comment.created_at}>{formatDateTime(comment.created_at)}</time>
       </p>
       <p className="mt-0.5 whitespace-pre-line text-sm text-ink wrap-anywhere">{comment.body}</p>
@@ -164,6 +166,7 @@ export function CommentField({ label, value, onChange, readOnly, invalid = false
 }
 
 function CommentForm({ label, initialText = '', emptyMessage, takeFocus, onSave, onClose, onCancel }) {
+  const { t } = useT()
   const [body, setBody] = useState(initialText)
   const [saving, setSaving] = useState(false)
   const [missing, setMissing] = useState(false)
@@ -226,7 +229,7 @@ function CommentForm({ label, initialText = '', emptyMessage, takeFocus, onSave,
           disabled={saving}
           className="inline-flex items-center justify-center rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-gold-bright transition hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? t('common.saving') : t('common.save')}
         </button>
         <button
           type="button"
@@ -234,7 +237,7 @@ function CommentForm({ label, initialText = '', emptyMessage, takeFocus, onSave,
           disabled={saving}
           className="rounded-lg border border-black/20 bg-white px-4 py-2 text-sm font-medium text-ink transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </form>

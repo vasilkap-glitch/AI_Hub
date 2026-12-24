@@ -1,8 +1,10 @@
+import { useT } from '../../i18n'
 import StatusBadge from '../StatusBadge'
 import { countByStatus } from '../../lib/dashboard'
 
 // Card 2: number of use cases per status. Every status shows, also with 0.
 export default function StatusCountCard({ useCases, loading }) {
+  const { t } = useT()
   const rows = countByStatus(useCases)
   const max = Math.max(0, ...rows.map((r) => r.value))
 
@@ -12,14 +14,14 @@ export default function StatusCountCard({ useCases, loading }) {
       className="rounded-2xl border-t-4 border-gold bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5"
     >
       <h2 id="card-status-count" className="font-display text-lg font-bold text-ink">
-        Use cases per status
+        {t('dashboard.perStatus')}
       </h2>
-      <p className="text-sm text-muted">Number of use cases · all statuses</p>
+      <p className="text-sm text-muted">{t('dashboard.countHint')}</p>
       <div className="mt-4">
         {loading ? (
-          <p className="text-muted">Loading…</p>
+          <p className="text-muted">{t('common.loading')}</p>
         ) : useCases.length === 0 ? (
-          <p className="text-muted">No use cases yet</p>
+          <p className="text-muted">{t('common.noUseCases')}</p>
         ) : (
           <ul className="space-y-3">
             {rows.map((row) => (

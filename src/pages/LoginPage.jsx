@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 import AuthLayout from '../components/AuthLayout'
 import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
 
 export default function LoginPage() {
+  const { t } = useT()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -34,7 +36,7 @@ export default function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     setBusy(false)
     if (error) {
-      setError(error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message)
+      setError(error.message === 'Invalid login credentials' ? t('login.wrongCredentials') : error.message)
       return
     }
     navigate(location.state?.from || '/my-use-cases', { replace: true })
@@ -43,14 +45,14 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <div className="rounded-2xl bg-white p-5 text-ink shadow-2xl ring-1 ring-gold/30 sm:p-6">
-        <h1 className="font-display text-2xl font-bold">Log in</h1>
+        <h1 className="font-display text-2xl font-bold">{t('common.logIn')}</h1>
         <form
           onSubmit={handleSubmit}
           onPointerDownCapture={unlock}
           onTouchStartCapture={unlock}
           className="mt-4 space-y-3"
         >
-          <FormField label="Email" htmlFor="email">
+          <FormField label={t('common.email')} htmlFor="email">
             <input
               ref={emailRef}
               id="email"
@@ -64,7 +66,7 @@ export default function LoginPage() {
               className={inputClass}
             />
           </FormField>
-          <FormField label="Password" htmlFor="password">
+          <FormField label={t('common.password')} htmlFor="password">
             <PasswordInput
               ref={passwordRef}
               id="password"
@@ -78,13 +80,13 @@ export default function LoginPage() {
           </FormField>
           <ErrorMessage>{error}</ErrorMessage>
           <button type="submit" disabled={busy} className={primaryButtonClass}>
-            {busy ? 'Logging in…' : 'Log in'}
+            {busy ? t('login.busy') : t('common.logIn')}
           </button>
         </form>
         <p className="mt-3 text-sm text-muted">
-          No account yet?{' '}
+          {t('login.noAccount')}{' '}
           <Link to="/signup" className="font-semibold text-gold-text underline underline-offset-4 hover:text-ink">
-            Sign up
+            {t('common.signUp')}
           </Link>
         </p>
       </div>

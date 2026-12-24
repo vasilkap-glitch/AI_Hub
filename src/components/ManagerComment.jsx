@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useT } from '../i18n'
 import { formatDateTime } from '../lib/useCases'
 import { splitComments } from '../lib/comments'
 
@@ -7,13 +8,14 @@ import { splitComments } from '../lib/comments'
 // comments: all comments of the use case; the old versions of the manager comment are shown here.
 // onEdit (Review only) adds the "Edit" button.
 export default function ManagerComment({ text, at, comments, onEdit, editLabel }) {
+  const { t } = useT()
   const { previousVersions } = splitComments(comments)
   if (!text && previousVersions.length === 0) return null
   return (
     <div className="rounded-lg border-l-4 border-gold bg-paper px-3 py-2">
       <div className="flex items-start justify-between gap-2">
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
-          <span className="font-semibold uppercase tracking-wider text-gold-text">Manager comment</span>
+          <span className="font-semibold uppercase tracking-wider text-gold-text">{t('common.managerComment')}</span>
           {at && <time dateTime={at}>{formatDateTime(at)}</time>}
         </p>
         {onEdit && (
@@ -23,7 +25,7 @@ export default function ManagerComment({ text, at, comments, onEdit, editLabel }
             aria-label={editLabel}
             className="rounded-md border border-black/20 bg-white px-2.5 py-1 text-xs font-medium text-ink transition hover:bg-paper"
           >
-            Edit
+            {t('common.edit')}
           </button>
         )}
       </div>
@@ -35,6 +37,7 @@ export default function ManagerComment({ text, at, comments, onEdit, editLabel }
 
 // Collapsed list of the old texts, newest first.
 function PreviousVersions({ versions }) {
+  const { t } = useT()
   const [open, setOpen] = useState(false)
   const id = useId()
   return (
@@ -46,7 +49,7 @@ function PreviousVersions({ versions }) {
         aria-controls={id}
         className="rounded text-xs font-semibold text-gold-text underline underline-offset-2 hover:text-ink"
       >
-        Previous versions ({versions.length})
+        {t('comments.previousVersions', { count: versions.length })}
       </button>
       <ul id={id} hidden={!open} className="mt-1.5 space-y-1.5 text-xs text-muted">
         {versions.map((version) => (

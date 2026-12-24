@@ -1,7 +1,9 @@
 import { GITHUB_URL } from '../config'
+import { useT } from '../i18n'
 
 // dark = login / sign-up, light = inner pages
 export default function Footer({ variant = 'light', className = '' }) {
+  const { t } = useT()
   const dark = variant === 'dark'
   return (
     <footer
@@ -11,7 +13,7 @@ export default function Footer({ variant = 'light', className = '' }) {
     >
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-1 text-center sm:flex-row sm:justify-start sm:gap-6 sm:text-left">
         <p>
-          © {new Date().getFullYear()} <span className={dark ? 'text-paper' : 'text-ink'}>Trans·Ability™</span>
+          {t('footer.copyright', { year: new Date().getFullYear() })} <span className={dark ? 'text-paper' : 'text-ink'}>{t('brand.trademark')}</span>
         </p>
         <a
           href={GITHUB_URL}
@@ -21,7 +23,7 @@ export default function Footer({ variant = 'light', className = '' }) {
             dark ? 'text-gold-bright hover:text-gold' : 'text-gold-text hover:text-ink'
           }`}
         >
-          GitHub repository
+          {t('footer.github')}
         </a>
       </div>
     </footer>

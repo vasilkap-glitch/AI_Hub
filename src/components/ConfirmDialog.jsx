@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { useT } from '../i18n'
 import { ErrorMessage, secondaryButtonClass } from './FormField'
 
 // Simple "are you sure?" dialog. Escape or Cancel closes it.
 export default function ConfirmDialog({ title, children, confirmLabel, busy, error, onConfirm, onCancel }) {
+  const { t } = useT()
   const cancelRef = useRef(null)
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export default function ConfirmDialog({ title, children, confirmLabel, busy, err
         )}
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button ref={cancelRef} type="button" onClick={onCancel} disabled={busy} className={secondaryButtonClass}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -41,7 +43,7 @@ export default function ConfirmDialog({ title, children, confirmLabel, busy, err
             disabled={busy}
             className="inline-flex items-center justify-center rounded-lg bg-danger px-4 py-2.5 font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {busy ? 'Deleting…' : confirmLabel}
+            {busy ? t('confirm.deleting') : confirmLabel}
           </button>
         </div>
       </div>

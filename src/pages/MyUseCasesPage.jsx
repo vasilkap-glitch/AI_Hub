@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { COMMENT_COLUMNS, formatAiTool, formatHours, friendlyError } from '../lib/useCases'
 import { formatArea, loadDepartments } from '../lib/areas'
 import { addComment, appendComment } from '../lib/comments'
-import { FIRST_STATUS, canAuthorDelete, isContentLocked } from '../lib/statuses'
+import { FIRST_STATUS, canAuthorDelete, isContentLocked, statusLabel } from '../lib/statuses'
 import { ErrorMessage } from '../components/FormField'
 import UseCaseForm from '../components/UseCaseForm'
 import StatusBadge from '../components/StatusBadge'
@@ -13,13 +14,10 @@ import ProblemPreview from '../components/ProblemPreview'
 import CommentThread from '../components/CommentThread'
 
 const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, use_case_comments(${COMMENT_COLUMNS})`
-const LOCKED =
-  'This use case can no longer be edited, because its status has changed. Press Cancel and add the new information as a comment.'
-const DELETE_CLOSED = 'This use case can no longer be deleted: it is already past the Idea status.'
-const NOT_FOUND = 'This use case was not found or it is not yours. Reload the page and try again.'
 
 // "My use cases": the logged-in user's own use cases, plus the form to add or edit one.
 export default function MyUseCasesPage() {
+  const { t } = useT()
   const { user, profile } = useAuth()
 
   const [items, setItems] = useState([])
@@ -50,10 +48,10 @@ export default function MyUseCasesPage() {
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .order('created_at', { referencedTable: 'use_case_comments', ascending: true })
-    if (error) setLoadError(friendlyError(error, 'load your use cases'))
+    if (error) setLoadError(friendlyError(error, t('action.loadMyUseCases'), t))
     else setItems(data)
     setLoading(false)
-  }, [user])
+  }, [user, t])
 
   useEffect(() => {
     loadUseCases()
@@ -67,11 +65,11 @@ export default function MyUseCasesPage() {
 
   // Returns '' when the comment is saved, otherwise the error to show (see CommentThread).
   const saveComment = useCallback(async (item, text) => {
-    const { comment, error } = await addComment(item.id, text)
+    const { comment, error } = await addComment(item.id, text, t)
     if (error) return error
     setItems((list) => appendComment(list, item.id, comment))
     return ''
-  }, [])
+  }, [t])
 
   function openForm(target) {
     setNotice('')
@@ -100,26 +98,30 @@ export default function MyUseCasesPage() {
       setSaving(false)
       // 42501 on an own use case: a reviewer or manager changed the status after the form was opened.
       const locked = !isNew && error?.code === '42501'
-      setFormError(locked ? LOCKED : error ? friendlyError(error, 'save this use case') : NOT_FOUND)
+      setFormError(
+        locked
+          ? t('myUseCases.editLocked')
+          : error
+            ? friendlyError(error, t('action.saveUseCase'), t)
+            : t('myUseCases.notFound'),
+      )
       if (locked) loadUseCases()
       return
     }
 
     if (comment) {
-      const { error: commentError } = await addComment(editing.id, comment)
+      const { error: commentError } = await addComment(editing.id, comment, t)
       if (commentError) {
         // Stay in edit mode: the form keeps the typed text. Saving again repeats the same values.
         setSaving(false)
-        setFormError(
-          `Your changes to the use case were saved, but the comment was not. Your text is still here: press Save changes to try again. ${commentError}`,
-        )
+        setFormError(t('myUseCases.commentNotSaved', { error: commentError }))
         loadUseCases()
         return
       }
     }
 
     setSaving(false)
-    setNotice(isNew ? 'Use case added.' : comment ? 'Changes saved and comment added.' : 'Changes saved.')
+    setNotice(isNew ? t('myUseCases.added') : comment ? t('myUseCases.savedWithComment') : t('myUseCases.saved'))
     setEditing(null)
     loadUseCases()
   }
@@ -136,18 +138,18 @@ export default function MyUseCasesPage() {
       .select('id')
     setDeleting(false)
     if (error) {
-      setDeleteError(friendlyError(error, 'delete this use case'))
+      setDeleteError(friendlyError(error, t('action.deleteUseCase'), t))
       return
     }
     if (data.length === 0) {
       // The status was changed after this page was loaded.
-      setDeleteError(DELETE_CLOSED)
+      setDeleteError(t('myUseCases.deleteClosed', { status: statusLabel(FIRST_STATUS, t) }))
       loadUseCases()
       return
     }
     if (editing && editing !== 'new' && editing.id === toDelete.id) setEditing(null)
     setToDelete(null)
-    setNotice('Use case deleted.')
+    setNotice(t('myUseCases.deleted'))
     loadUseCases()
   }
 
@@ -159,13 +161,15 @@ export default function MyUseCasesPage() {
   // While an existing use case is being edited, hide it from the list below the form.
   const visibleItems = editing && editing !== 'new' ? items.filter((item) => item.id !== editing.id) : items
 
+  const deleteName = <span className="font-semibold text-ink">{toDelete?.title}</span>
+
   return (
     <div ref={topRef} className="scroll-mt-4 space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-bold text-ink">My use cases</h1>
+          <h1 className="font-display text-3xl font-bold text-ink">{t('nav.myUseCases')}</h1>
           <p className="mt-1 text-muted">
-            How you use AI at work
+            {t('myUseCases.subtitle')}
             {profile?.areas ? ` · ${formatArea(profile.areas)}` : ''}
           </p>
         </div>
@@ -175,7 +179,7 @@ export default function MyUseCasesPage() {
             onClick={() => openForm('new')}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2.5 font-semibold text-gold-bright transition hover:bg-ink-soft"
           >
-            <span aria-hidden="true">+</span> New use case
+            <span aria-hidden="true">+</span> {t('myUseCases.new')}
           </button>
         )}
       </div>
@@ -201,12 +205,12 @@ export default function MyUseCasesPage() {
       )}
 
       {loading ? (
-        <p className="text-muted">Loading your use cases…</p>
+        <p className="text-muted">{t('myUseCases.loading')}</p>
       ) : loadError ? (
         <div className="space-y-3">
           <ErrorMessage>{loadError}</ErrorMessage>
           <button type="button" onClick={loadUseCases} className="text-sm font-semibold text-gold-text underline">
-            Try again
+            {t('common.tryAgain')}
           </button>
         </div>
       ) : items.length === 0 ? (
@@ -217,16 +221,17 @@ export default function MyUseCasesPage() {
 
       {toDelete && (
         <ConfirmDialog
-          title="Delete this use case?"
-          confirmLabel="Yes, delete"
+          title={t('myUseCases.deleteTitle')}
+          confirmLabel={t('myUseCases.deleteConfirm')}
           busy={deleting}
           error={deleteError}
           onConfirm={handleDelete}
           onCancel={cancelDelete}
         >
           <p>
-            “<span className="font-semibold text-ink">{toDelete.title}</span>” will be deleted permanently
-            {toDelete.use_case_comments?.length > 0 ? ', together with all its comments' : ''}. This cannot be undone.
+            {toDelete.use_case_comments?.length > 0
+              ? t('myUseCases.deleteTextWithComments', { title: deleteName })
+              : t('myUseCases.deleteText', { title: deleteName })}
           </p>
         </ConfirmDialog>
       )}
@@ -235,12 +240,12 @@ export default function MyUseCasesPage() {
 }
 
 function EmptyState({ onAdd }) {
+  const { t } = useT()
   return (
     <section className="rounded-2xl border border-dashed border-gold bg-white px-5 py-10 text-center">
-      <h2 className="font-display text-xl font-bold text-ink">No use cases yet</h2>
+      <h2 className="font-display text-xl font-bold text-ink">{t('common.noUseCases')}</h2>
       <p className="mx-auto mt-2 max-w-md text-muted">
-        You have not logged any AI use cases. Add the first one: what problem it solves, which AI tool you use and how
-        many hours it saves you each week.
+        {t('myUseCases.emptyText')}
       </p>
       {onAdd && (
         <button
@@ -248,7 +253,7 @@ function EmptyState({ onAdd }) {
           onClick={onAdd}
           className="mt-5 inline-flex items-center justify-center rounded-lg bg-ink px-4 py-2.5 font-semibold text-gold-bright transition hover:bg-ink-soft"
         >
-          Add your first use case
+          {t('myUseCases.addFirst')}
         </button>
       )}
     </section>
@@ -257,16 +262,17 @@ function EmptyState({ onAdd }) {
 
 // Shown instead of "Edit" and "Delete" once the status is not Idea; the database refuses the change either way.
 function LockedNote({ item }) {
+  const { t } = useT()
   if (!isContentLocked(item)) return null
   return (
     <p className="mb-2 text-xs text-muted">
-      Editing is closed because the status is “{item.status}”. Add new information as a comment. The use case can
-      no longer be deleted.
+      {t('myUseCases.lockedNote', { status: statusLabel(item.status, t) })}
     </p>
   )
 }
 
 function RowActions({ item, onEdit, onDelete }) {
+  const { t } = useT()
   if (isContentLocked(item) && !canAuthorDelete(item)) return null
   return (
     <div className="flex gap-2">
@@ -274,20 +280,20 @@ function RowActions({ item, onEdit, onDelete }) {
         <button
           type="button"
           onClick={() => onEdit(item)}
-          aria-label={`Edit “${item.title}”`}
+          aria-label={t('myUseCases.editLabel', { title: item.title })}
           className="rounded-md border border-black/20 bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-paper"
         >
-          Edit
+          {t('common.edit')}
         </button>
       )}
       {canAuthorDelete(item) && (
         <button
           type="button"
           onClick={() => onDelete(item)}
-          aria-label={`Delete “${item.title}”`}
+          aria-label={t('myUseCases.deleteLabel', { title: item.title })}
           className="rounded-md border border-danger/40 bg-white px-3 py-1.5 text-sm font-medium text-danger transition hover:bg-red-50"
         >
-          Delete
+          {t('common.delete')}
         </button>
       )}
     </div>
@@ -295,6 +301,7 @@ function RowActions({ item, onEdit, onDelete }) {
 }
 
 function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
+  const { t } = useT()
   return (
     <>
       {/* Wide screens (768px and up): table */}
@@ -302,12 +309,12 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
         <table className="w-full table-fixed text-left text-sm">
           <thead className="bg-ink text-xs uppercase tracking-wider text-gold-bright">
             <tr>
-              <th scope="col" className="px-4 py-3 font-semibold">Title</th>
-              <th scope="col" className="w-28 px-4 py-3 font-semibold">AI tool</th>
-              <th scope="col" className="w-24 px-4 py-3 font-semibold">Hours / week</th>
-              <th scope="col" className="w-44 px-4 py-3 font-semibold">Status</th>
+              <th scope="col" className="px-4 py-3 font-semibold">{t('common.title')}</th>
+              <th scope="col" className="w-28 px-4 py-3 font-semibold">{t('common.aiTool')}</th>
+              <th scope="col" className="w-24 px-4 py-3 font-semibold">{t('common.hoursPerWeek')}</th>
+              <th scope="col" className="w-44 px-4 py-3 font-semibold">{t('common.status')}</th>
               <th scope="col" className="w-40 px-4 py-3 font-semibold">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('myUseCases.columnActions')}</span>
               </th>
             </tr>
           </thead>
@@ -319,8 +326,8 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
                   <p className="break-words font-semibold text-ink">{item.title}</p>
                   <ProblemPreview text={item.problem} variant="table" />
                 </td>
-                <td className="break-words px-4 py-3 text-ink">{formatAiTool(item)}</td>
-                <td className="px-4 py-3 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week)}</td>
+                <td className="break-words px-4 py-3 text-ink">{formatAiTool(item, t)}</td>
+                <td className="px-4 py-3 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week, t)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={item.status} />
                 </td>
@@ -350,12 +357,12 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
             <ProblemPreview text={item.problem} variant="card" />
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wider text-gold-text">AI tool</dt>
-                <dd className="mt-0.5 break-words text-ink">{formatAiTool(item)}</dd>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-gold-text">{t('common.aiTool')}</dt>
+                <dd className="mt-0.5 break-words text-ink">{formatAiTool(item, t)}</dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wider text-gold-text">Hours / week</dt>
-                <dd className="mt-0.5 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week)}</dd>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-gold-text">{t('common.hoursPerWeek')}</dt>
+                <dd className="mt-0.5 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week, t)}</dd>
               </div>
             </dl>
             <div className="mt-3 empty:hidden">
