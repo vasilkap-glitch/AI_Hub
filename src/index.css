@@ -37,10 +37,39 @@
   --color-ok-line: #2f7a4a;
   --color-bad: #4a1212;
   --color-bad-text: #ffd0d0;
-  --color-neutral-badge: #3a3a3a;
-  --color-rejected-bar: #8a2222;
   --color-delete: #8a1111;
   --color-delete-line: #ff6b6b;
+
+  /* one color family per status: badge background, text, border and bar.
+     Which status uses which is in STATUS_STYLES (src/lib/statuses.js). */
+  --color-idea: #3a3a3a;
+  --color-idea-text: #ffffff;
+  --color-idea-line: #959595;
+  --color-idea-bar: #959595;
+  --color-manager: #16304f;
+  --color-manager-text: #bfdbff;
+  --color-manager-line: #3b82c4;
+  --color-manager-bar: #3b82c4;
+  --color-committee: #2e1f57;
+  --color-committee-text: #d9ccff;
+  --color-committee-line: #7c5cd6;
+  --color-committee-bar: #7c5cd6;
+  --color-development: #4a3410;
+  --color-development-text: #ffe0a3;
+  --color-development-line: #c98a1b;
+  --color-development-bar: #c98a1b;
+  --color-testing: #0f3e44;
+  --color-testing-text: #b3f0f5;
+  --color-testing-line: #2aa3ae;
+  --color-testing-bar: #2aa3ae;
+  --color-in-use: #173d26;
+  --color-in-use-text: #bff0cf;
+  --color-in-use-line: #2f7a4a;
+  --color-in-use-bar: #3fa865;
+  --color-rejected: #4a1212;
+  --color-rejected-text: #ffd0d0;
+  --color-rejected-line: #cc0000;
+  --color-rejected-bar: #cc0000;
 
   /* radar rings */
   --color-ring-1: #4a4849;

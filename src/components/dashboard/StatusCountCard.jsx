@@ -1,12 +1,7 @@
 import { useT } from '../../i18n'
 import StatusBadge from '../StatusBadge'
 import { countByStatus } from '../../lib/dashboard'
-import { IN_USE, REJECTED } from '../../lib/statuses'
-
-const barClass = {
-  [IN_USE]: 'bg-brand-bright',
-  [REJECTED]: 'border border-delete-line bg-rejected-bar',
-}
+import { STATUS_STYLES } from '../../lib/statuses'
 
 // Card 2: number of use cases per status. Every status shows, also with 0.
 export default function StatusCountCard({ useCases, loading }) {
@@ -31,7 +26,7 @@ export default function StatusCountCard({ useCases, loading }) {
         ) : (
           <ul className="space-y-3">
             {rows.map((row) => (
-              <li key={row.label} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-2">
+              <li key={row.label} className="grid grid-cols-[minmax(0,11.5rem)_1fr_auto] items-center gap-2">
                 <span className="min-w-0">
                   <StatusBadge status={row.label} />
                 </span>
@@ -39,7 +34,7 @@ export default function StatusCountCard({ useCases, loading }) {
                 <div aria-hidden="true" className="h-2 rounded-full bg-white/10">
                   {row.value > 0 && (
                     <div
-                      className={`h-full rounded-full ${barClass[row.label] ?? 'bg-bar'}`}
+                      className={`h-full rounded-full ${STATUS_STYLES[row.label].bar}`}
                       style={{ width: `${(row.value / max) * 100}%` }}
                     />
                   )}

@@ -305,7 +305,7 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
               <th scope="col" className="px-4 py-3 font-semibold">{t('common.title')}</th>
               <th scope="col" className="w-28 px-4 py-3 font-semibold">{t('common.aiTool')}</th>
               <th scope="col" className="w-24 px-4 py-3 font-semibold">{t('common.hoursPerWeek')}</th>
-              <th scope="col" className="w-46 px-4 py-3 font-semibold">{t('common.status')}</th>
+              <th scope="col" className="w-54 px-4 py-3 font-semibold">{t('common.status')}</th>
               <th scope="col" className="w-40 px-4 py-3 font-semibold">
                 <span className="sr-only">{t('myUseCases.columnActions')}</span>
               </th>

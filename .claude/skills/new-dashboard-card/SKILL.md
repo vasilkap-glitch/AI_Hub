@@ -48,11 +48,11 @@ export default function MyCard({ useCases, loading }) {
 - Bars are plain `div`s, no chart library:
   - Track `h-2 rounded-full bg-white/10`, fill `h-full rounded-full bg-bar` (gray; `bg-brand-bright` only for In use) with `style={{ width: pct + '%' }}`.
   - The value is always written as text next to the bar in `text-heading`. The bar is decoration only.
-- Show statuses with `<StatusBadge status=... />`.
+- Show statuses with `<StatusBadge status=... />`; a bar for a status uses `STATUS_STYLES[status].bar`.
 - WCAG AA: text only in `heading`, `body` or `accent`. Red (`brand`) and `bar` are never text colors. Check any new color pair before using it.
 - Must work at 1366, 768 and 375 px with no horizontal scrolling:
   - Labels use `min-w-0 break-words`.
-  - Bar rows use `grid grid-cols-[minmax(0,8rem)_1fr_auto] gap-2` (`10rem` when the label is a `StatusBadge`).
+  - Bar rows use `grid grid-cols-[minmax(0,8rem)_1fr_auto] gap-2` (`11.5rem` when the label is a `StatusBadge`).
 
 ## 5. States every card handles
 - Loading: `<p className="text-body">{t('common.loading')}</p>`, while the page is still loading.
