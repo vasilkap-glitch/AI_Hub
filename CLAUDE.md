@@ -1,4 +1,4 @@
-# AI Hub (AI Use-Case Tracker)
+# AI Hub
 
 Employees log how they use AI at work; managers and reviewers review the entries and sees a dashboard of
 hours saved per week. Source of truth for requirements: the project spec PDF (AI Implementers
@@ -27,7 +27,7 @@ Academy, Dec 7, 2026).
 ├── src/
 │   ├── main.jsx
 │   ├── App.jsx             # routes
-│   ├── config.js           # GitHub URL
+│   ├── config.js           # GitHub URL (not shown on any page at the moment)
 │   ├── i18n/               # en.js (all texts), mk.js (Macedonian, still empty), index.jsx (LanguageProvider, useT)
 │   ├── index.css           # all design tokens (@theme), card / button / field classes, radar animation
 │   ├── lib/supabase.js     # the single Supabase client
@@ -38,7 +38,7 @@ Academy, Dec 7, 2026).
 │   ├── lib/useCases.js     # AI_TOOLS, formatHours, formatDateTime, friendlyError (readable error messages)
 │   ├── lib/comments.js     # addComment (insert into use_case_comments), appendComment, splitComments
 │   ├── lib/dashboard.js    # pure functions behind the dashboard cards
-│   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute,
+│   ├── components/         # AuthLayout, AuthHeading, AppLayout, Footer, Radar, FormField, ProtectedRoute,
 │   │                       # ManagerRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
 │   │                       # CommentThread, ManagerComment, PasswordInput, AreaSelect, icons (inline SVG), ...
 │   ├── components/dashboard/  # one component per dashboard card
@@ -184,7 +184,7 @@ Where an older decision below disagrees, this section is the one that is valid.
 
 ```
 npm install        # install dependencies
-npm run dev        # start the dev server (http://localhost:5173)
+npm run dev        # start the dev server (http://localhost:5180)
 npm run build      # production build into dist/
 npm run preview    # serve the production build locally
 npm run check:i18n # check the translation keys
@@ -231,7 +231,7 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - Status, role and AI tool values in the database never change. Only their names are translated: `statusLabel(status, t)`, `role.<value>`, `toolLabel(tool, t)`.
 - The language is always English for now. `LanguageProvider` keeps it in state for a later phase.
 
-### Design (dark look with a radar on login and sign-up, no logo, no Würth branding)
+### Design (dark look; Würth mark and radar only on login and sign-up)
 - Interface language: English.
 - Dark look. All colors are tokens in `src/index.css` (`@theme`); never write a color in a component. Surfaces: `page` #131215 (with two soft corner glows), `card` #1A191D, `header` #1E1D20, `thead` #24222A, `field` #121114. Borders: `line` #3A363A, `field-line` #4A484B.
 - Text: `heading` #FFFFFF for headings and values (every h1, h2, h3 and card title sets it explicitly), `body` #DEDEDE for supporting text. `bar` #959595 only for borders, bars and small decorations, never for text.
@@ -239,11 +239,11 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - Shared classes in `src/index.css`: `card` (red glow), `card-gray`, `table-card`, `glass-card` (login and sign-up), `manager-comment`, `field`, `link`, `btn` with `btn-primary`, `btn-secondary`, `btn-delete-outline`, `btn-delete`, `btn-sm`. Buttons and inputs use the constants in `FormField.jsx`.
 - `StatusBadge` always shows an icon and the text: every status has its own color and icon. `STATUS_STYLES` in `src/lib/statuses.js` is the only place that decides badge, bar and icon; the colors are tokens in `src/index.css`. Icons are inline SVG in `src/components/icons.jsx`, no icon package.
 - Fonts: Space Grotesk (`font-display`) for headings and big numbers, Inter (`font-sans`) for everything else.
-- The app has no logo. `AppBrand` shows a small red square and the text "AI Use-Case Tracker" (header, login and sign-up); the favicon `public/favicon.svg` is the same square. Motto: "From scattered to clear."
-- Login and sign-up use `AuthLayout` (red glow at the top, brand first, the thin radar behind the glass card). With `prefers-reduced-motion` there is no animation or transition anywhere.
+- The visible name is "AI Hub" (`app.name` in `en.js`). The official Würth mark `public/wurth-mark.png` appears only on login and sign-up, about 56px wide, without a frame or background: never redraw, recolor or edit it. The favicon is `public/favicon.svg`. There is no motto.
+- Login and sign-up use `AuthLayout` (red glow at the top, the glass card in the middle, the thin radar behind it). `AuthHeading` is the top of the card: the Würth mark, the title and "Würth Macedonia", centered. With `prefers-reduced-motion` there is no animation or transition anywhere.
 - Every password field uses `PasswordInput` (`src/components/PasswordInput.jsx`): hidden by default, an eye button inside the field shows / hides the text. The button is `type="button"` (never submits), has `aria-label` "Show password" / "Hide password", is reachable with Tab and is a 44px-wide tap target; the input has right padding so the button never covers the typed text. Right before submit the field switches back to `type="password"` so browser password managers keep working. It passes `readOnly` / `onFocus` through, so the login page still is not pre-filled on load.
-- Inner pages use `AppLayout`: a dark header with the app name that stays at the top while scrolling (`sticky top-0 z-40`, red bottom line), dark cards and tables, and a dark footer at the end of the page (not sticky). No radar animation on inner pages.
-- Footer on every page: on the left one line of plain text with the copyright and a small credit (`footer.copyright` in `en.js`; year computed automatically; no logo and no link on the credit), and next to it the GitHub repository link. The link is on the left on purpose: the "Powered by Netlify" badge (free plan, bottom right) would cover it on the right. The motto appears only on login and sign-up, never in the footer.
+- Inner pages use `AppLayout`: a dark header with the app name as plain white text (14px, weight 500, no mark or image) that stays at the top while scrolling (`sticky top-0 z-40`, red bottom line), dark cards and tables, and a dark footer at the end of the page (not sticky). No radar animation on inner pages.
+- Footer on every page: only "© Würth Macedonia" (`footer.copyright` in `en.js`), on the left from `sm` up: the "Powered by Netlify" badge (free plan, bottom right) would cover text on the right.
 - All text must meet WCAG AA contrast (4.5:1 for normal text). Check new color pairs before using them.
 
 ### Responsive (every page)
