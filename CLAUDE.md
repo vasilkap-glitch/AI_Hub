@@ -27,7 +27,7 @@ Academy, Dec 7, 2026).
 ├── src/
 │   ├── main.jsx
 │   ├── App.jsx             # routes
-│   ├── config.js           # GitHub URL, motto, demo manager account
+│   ├── config.js           # GitHub URL and motto
 │   ├── index.css           # Tailwind + brand tokens (@theme) + radar animation
 │   ├── lib/supabase.js     # the single Supabase client
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile; hasRole (role ranks)

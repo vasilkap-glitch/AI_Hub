@@ -4,7 +4,6 @@ import { supabase } from '../lib/supabase'
 import AuthLayout from '../components/AuthLayout'
 import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
-import { DEMO_MANAGER } from '../config'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -40,8 +39,6 @@ export default function LoginPage() {
     }
     navigate(location.state?.from || '/my-use-cases', { replace: true })
   }
-
-  const demoReady = DEMO_MANAGER.email && DEMO_MANAGER.password
 
   return (
     <AuthLayout>
@@ -91,38 +88,6 @@ export default function LoginPage() {
           </Link>
         </p>
       </div>
-
-      <aside
-        aria-labelledby="demo-title"
-        className="mt-3 rounded-xl border border-gold/50 bg-black/40 px-4 py-3 text-sm"
-      >
-        <p id="demo-title" className="font-semibold text-gold-bright">
-          Demo manager account
-        </p>
-        {demoReady ? (
-          <>
-            <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-paper">
-              <dt className="text-muted-dark">Email</dt>
-              <dd className="break-all font-mono">{DEMO_MANAGER.email}</dd>
-              <dt className="text-muted-dark">Password</dt>
-              <dd className="break-all font-mono">{DEMO_MANAGER.password}</dd>
-            </dl>
-            <button
-              type="button"
-              onClick={() => {
-                unlock()
-                setEmail(DEMO_MANAGER.email)
-                setPassword(DEMO_MANAGER.password)
-              }}
-              className="mt-2 font-medium text-gold-bright underline underline-offset-4 hover:text-gold"
-            >
-              Fill in the form
-            </button>
-          </>
-        ) : (
-          <p className="mt-1 text-muted-dark">The demo account details will be added here.</p>
-        )}
-      </aside>
     </AuthLayout>
   )
 }
