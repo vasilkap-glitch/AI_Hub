@@ -8,8 +8,8 @@ import ManagerComment from './ManagerComment'
 // How many comments are visible before the user opens the earlier ones.
 const NEWEST_COUNT = 10
 
-// The comments under one use case: the manager comment on top (read-only), then the thread from
-// newest to oldest, then "Add comment". That button is replaced by the comment field with Save and Cancel.
+// The comments under one use case: the manager comment on top (read-only), then "Add comment",
+// then the thread from newest to oldest. That button is replaced by the comment field with Save and Cancel.
 //
 // onSave(item, text) saves and returns '' when everything was saved, otherwise the error to show.
 // The field closes only after ''; after an error the typed text stays.
@@ -58,8 +58,6 @@ export default function CommentThread({
         />
       )}
 
-      <CommentList comments={item.use_case_comments} />
-
       {(openedBy === 'button' || openedBy === 'status') && (
         <CommentForm
           label={t('comments.yourComment')}
@@ -80,6 +78,8 @@ export default function CommentThread({
           {t('comments.add')}
         </button>
       )}
+
+      <CommentList comments={item.use_case_comments} />
     </section>
   )
 }

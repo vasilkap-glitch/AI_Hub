@@ -188,8 +188,8 @@ export default function UseCaseForm({ initial, comments, departments, defaultAre
               {t('common.comments')}
             </h3>
             <ManagerComment text={initial.manager_comment} at={initial.manager_comment_at} comments={comments} />
-            <CommentList comments={comments} />
             <CommentField label={t('form.optionalComment')} value={comment} onChange={setComment} readOnly={saving} />
+            <CommentList comments={comments} />
           </section>
         )}
 
