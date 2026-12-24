@@ -28,6 +28,9 @@ export function ErrorMessage({ children }) {
   )
 }
 
+// Green box for a message that something worked.
+export const successClass = 'rounded-lg border border-ok-line bg-ok px-3 py-2 text-sm text-ok-text'
+
 export const primaryButtonClass = 'btn btn-primary'
 
 export const secondaryButtonClass = 'btn btn-secondary'

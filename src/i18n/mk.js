@@ -15,6 +15,7 @@ export default {
   'common.tryAgain': '',
   'common.logIn': '',
   'common.signUp': '',
+  'common.backToLogin': '',
   'common.email': '',
   'common.password': '',
   'common.title': '',
@@ -80,6 +81,31 @@ export default {
   'login.busy': '',
   'login.wrongCredentials': '',
   'login.noAccount': '',
+  'login.forgot': '',
+  'login.passwordChanged': '',
+
+  // Forgot password
+  'forgot.title': '',
+  'forgot.hint': '',
+  'forgot.send': '',
+  'forgot.busy': '',
+  'forgot.sent': '',
+  'forgot.tooMany': '',
+
+  // Reset password
+  'reset.title': '',
+  'reset.continueHint': '',
+  'reset.continue': '',
+  'reset.newPassword': '',
+  'reset.repeatPassword': '',
+  'reset.save': '',
+  'reset.changed': '',
+  'reset.mismatch': '',
+  'reset.samePassword': '',
+  'reset.weakPassword': '',
+  'reset.failed': '',
+  'reset.linkExpired': '',
+  'reset.requestNew': '',
 
   // Sign up
   'signup.title': '',

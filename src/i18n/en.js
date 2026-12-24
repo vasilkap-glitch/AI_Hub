@@ -17,6 +17,7 @@ export default {
   'common.tryAgain': 'Try again',
   'common.logIn': 'Log in',
   'common.signUp': 'Sign up',
+  'common.backToLogin': 'Back to log in',
   'common.email': 'Email',
   'common.password': 'Password',
   'common.title': 'Title',
@@ -82,6 +83,31 @@ export default {
   'login.busy': 'Logging in…',
   'login.wrongCredentials': 'Wrong email or password.',
   'login.noAccount': 'No account yet?',
+  'login.forgot': 'Forgot password?',
+  'login.passwordChanged': 'Your password was changed. You can log in with the new password.',
+
+  // Forgot password
+  'forgot.title': 'Forgot password',
+  'forgot.hint': 'We will send you a link to set a new password.',
+  'forgot.send': 'Send link',
+  'forgot.busy': 'Sending…',
+  'forgot.sent': 'If this email is registered, you will receive a link shortly.',
+  'forgot.tooMany': 'Too many requests. Please wait a few minutes and try again.',
+
+  // Reset password
+  'reset.title': 'Reset password',
+  'reset.continueHint': 'Click Continue to set a new password.',
+  'reset.continue': 'Continue',
+  'reset.newPassword': 'New password',
+  'reset.repeatPassword': 'Repeat new password',
+  'reset.save': 'Save new password',
+  'reset.changed': 'Your password was changed.',
+  'reset.mismatch': 'The two passwords are not the same.',
+  'reset.samePassword': 'The new password must be different from the old one.',
+  'reset.weakPassword': 'This password is too weak. Choose a longer or less common one.',
+  'reset.failed': 'The password could not be changed. Please try again.',
+  'reset.linkExpired': 'This link has expired or is not valid.',
+  'reset.requestNew': 'Request a new link',
 
   // Sign up
   'signup.title': 'Create an account',

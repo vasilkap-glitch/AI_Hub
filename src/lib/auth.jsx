@@ -13,11 +13,34 @@ export function hasRole(user, role) {
   return (ROLE_RANKS[user?.role] ?? 0) >= ROLE_RANKS[role]
 }
 
+// Recovery: the user opened the link from the "Forgot password?" email. That link logs them in, so until
+// they set a new password the app keeps them on /reset-password (see App.jsx). Supabase reports it only once,
+// with the PASSWORD_RECOVERY event; the user's id is remembered so a refresh or a new tab does not skip it.
+const RECOVERY_KEY = 'ai-hub-recovery-user'
+
+function readRecoveryUser() {
+  try {
+    return localStorage.getItem(RECOVERY_KEY)
+  } catch {
+    return null // storage is blocked in this browser: recovery then lasts until the page is refreshed
+  }
+}
+
+function storeRecoveryUser(userId) {
+  try {
+    if (userId) localStorage.setItem(RECOVERY_KEY, userId)
+    else localStorage.removeItem(RECOVERY_KEY)
+  } catch {
+    // see readRecoveryUser
+  }
+}
+
 // Keeps track of who is logged in (session) and their profile (name, role, area).
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [recoveryUser, setRecoveryUser] = useState(readRecoveryUser)
 
   const loadProfile = useCallback(async (userId) => {
     if (!userId) {
@@ -42,8 +65,13 @@ export function AuthProvider({ children }) {
       if (active) setLoading(false)
     })
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession)
+      if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_OUT') {
+        const userId = event === 'PASSWORD_RECOVERY' ? (newSession?.user.id ?? null) : null
+        storeRecoveryUser(userId)
+        setRecoveryUser(userId)
+      }
       // Do not await Supabase calls inside this callback; schedule the profile load instead.
       setTimeout(() => loadProfile(newSession?.user.id), 0)
     })
@@ -59,8 +87,11 @@ export function AuthProvider({ children }) {
     setProfile(null)
   }, [])
 
+  const user = session?.user ?? null
+  const recovery = Boolean(user) && user.id === recoveryUser
+
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, profile, loading, signOut }}>
+    <AuthContext.Provider value={{ session, user, profile, loading, recovery, signOut }}>
       {children}
     </AuthContext.Provider>
   )
