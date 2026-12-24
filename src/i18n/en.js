@@ -4,8 +4,7 @@
 // "npm run check:i18n" finds missing, unused and duplicate keys.
 export default {
   // Brand
-  'app.name': 'AI Use-Case Tracker',
-  'brand.motto': 'From scattered to clear.',
+  'app.name': 'AI Hub',
 
   // Common: words used in more than one place
   'common.save': 'Save',
@@ -58,8 +57,7 @@ export default {
   'nav.logOut': 'Log out',
 
   // Footer
-  'footer.copyright': '© {year} Würth Macedonia · Powered by Trans·Ability',
-  'footer.github': 'GitHub repository',
+  'footer.copyright': '© Würth Macedonia',
 
   // Password field
   'password.show': 'Show password',
@@ -75,7 +73,12 @@ export default {
   // Access check
   'access.checking': 'Checking your access…',
 
+  // Top of the log in and sign up card
+  'auth.markAlt': 'Würth',
+  'auth.company': 'Würth Macedonia',
+
   // Log in
+  'login.title': 'Sign in to {app}',
   'login.busy': 'Logging in…',
   'login.wrongCredentials': 'Wrong email or password.',
   'login.noAccount': 'No account yet?',

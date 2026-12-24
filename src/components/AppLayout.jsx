@@ -1,7 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { hasRole, useAuth } from '../lib/auth'
 import { useT } from '../i18n'
-import AppBrand from './AppBrand'
 import Footer from './Footer'
 
 // Inner pages: dark header that stays on top, dark footer at the end of the page. No radar here.
@@ -24,8 +23,8 @@ export default function AppLayout() {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b-2 border-brand bg-header/92 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-          <NavLink to="/my-use-cases" className="flex items-center">
-            <AppBrand />
+          <NavLink to="/my-use-cases" className="text-sm font-medium text-heading">
+            {t('app.name')}
           </NavLink>
 
           <nav aria-label={t('nav.label')} className="order-3 flex w-full gap-2 sm:order-none sm:w-auto">

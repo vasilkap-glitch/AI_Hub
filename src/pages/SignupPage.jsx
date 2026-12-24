@@ -4,6 +4,7 @@ import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 import { loadDepartments } from '../lib/areas'
 import AreaSelect from '../components/AreaSelect'
+import AuthHeading from '../components/AuthHeading'
 import AuthLayout from '../components/AuthLayout'
 import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
@@ -62,7 +63,7 @@ export default function SignupPage() {
   return (
     <AuthLayout>
       <div className="glass-card p-5 shadow-2xl sm:p-6">
-        <h1 className="font-display text-2xl font-bold text-heading">{t('signup.title')}</h1>
+        <AuthHeading title={t('signup.title')} />
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <FormField label={t('signup.fullName')} htmlFor="full_name">
             <input

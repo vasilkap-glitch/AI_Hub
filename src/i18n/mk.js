@@ -3,7 +3,6 @@
 export default {
   // Brand
   'app.name': '',
-  'brand.motto': '',
 
   // Common: words used in more than one place
   'common.save': '',
@@ -57,7 +56,6 @@ export default {
 
   // Footer
   'footer.copyright': '',
-  'footer.github': '',
 
   // Password field
   'password.show': '',
@@ -73,7 +71,12 @@ export default {
   // Access check
   'access.checking': '',
 
+  // Top of the log in and sign up card
+  'auth.markAlt': '',
+  'auth.company': '',
+
   // Log in
+  'login.title': '',
   'login.busy': '',
   'login.wrongCredentials': '',
   'login.noAccount': '',

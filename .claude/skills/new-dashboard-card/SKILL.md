@@ -1,6 +1,6 @@
 ---
 name: new-dashboard-card
-description: Use when adding one number or small chart (a "card") to the manager dashboard at /dashboard of the AI Use-Case Tracker.
+description: Use when adding one number or small chart (a "card") to the manager dashboard at /dashboard of AI Hub.
 ---
 
 # New dashboard card
