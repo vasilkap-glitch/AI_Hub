@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../i18n'
 import AreaSelect from './AreaSelect'
-import FormField, { ErrorMessage, inputClass, secondaryButtonClass } from './FormField'
+import FormField, { ErrorMessage, inputClass, primaryButtonClass, secondaryButtonClass } from './FormField'
 import ManagerComment from './ManagerComment'
 import { CommentField, CommentList } from './CommentThread'
 import { AI_TOOLS, MAX_HOURS_PER_WEEK, MAX_OTHER_TOOL_LENGTH, toolLabel } from '../lib/useCases'
@@ -80,10 +80,10 @@ export default function UseCaseForm({ initial, comments, departments, defaultAre
   const describedBy = (key, id) => (errors[key] ? `${id}-error` : undefined)
 
   return (
-    <section className="rounded-2xl border-t-4 border-gold bg-white p-5 shadow-sm ring-1 ring-black/5 sm:p-6">
-      <h2 className="font-display text-xl font-bold text-ink">{isEdit ? t('form.editTitle') : t('myUseCases.new')}</h2>
+    <section className="card p-5 sm:p-6">
+      <h2 className="font-display text-xl font-bold text-heading">{isEdit ? t('form.editTitle') : t('myUseCases.new')}</h2>
       {!isEdit && (
-        <p className="mt-1 text-sm text-muted">{t('form.intro', { status: statusLabel(FIRST_STATUS, t) })}</p>
+        <p className="mt-1 text-sm text-body">{t('form.intro', { status: statusLabel(FIRST_STATUS, t) })}</p>
       )}
 
       <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
@@ -183,8 +183,8 @@ export default function UseCaseForm({ initial, comments, departments, defaultAre
         </div>
 
         {isEdit && (
-          <section aria-labelledby="uc-comments" className="space-y-2 border-t border-black/10 pt-4">
-            <h3 id="uc-comments" className="font-display text-lg font-bold text-ink">
+          <section aria-labelledby="uc-comments" className="space-y-2 border-t border-line pt-4">
+            <h3 id="uc-comments" className="font-display text-lg font-bold text-heading">
               {t('common.comments')}
             </h3>
             <ManagerComment text={initial.manager_comment} at={initial.manager_comment_at} comments={comments} />
@@ -202,7 +202,7 @@ export default function UseCaseForm({ initial, comments, departments, defaultAre
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center rounded-lg bg-ink px-4 py-2.5 font-semibold text-gold-bright transition hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-60"
+            className={primaryButtonClass}
           >
             {saving ? t('common.saving') : isEdit ? t('form.saveChanges') : t('form.add')}
           </button>

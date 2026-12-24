@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../i18n'
 import { MAX_COMMENT_LENGTH, formatDateTime } from '../lib/useCases'
 import { splitComments } from '../lib/comments'
-import { ErrorMessage, inputClass } from './FormField'
+import { ErrorMessage, inputClass, primaryButtonClass, secondaryButtonClass } from './FormField'
 import ManagerComment from './ManagerComment'
 
 // How many comments are visible before the user opens the earlier ones.
@@ -75,7 +75,7 @@ export default function CommentThread({
           type="button"
           onClick={() => setOpenedBy('button')}
           aria-label={t('comments.addLabel', { title: item.title })}
-          className="rounded-md border border-black/20 bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-paper"
+          className="btn btn-secondary btn-sm"
         >
           {t('comments.add')}
         </button>
@@ -107,7 +107,7 @@ export function CommentList({ comments }) {
         <button
           type="button"
           onClick={showEarlier}
-          className="rounded text-sm font-semibold text-gold-text underline underline-offset-2 hover:text-ink"
+          className="link text-sm"
         >
           {t('comments.showEarlier', { count: hiddenCount })}
         </button>
@@ -127,13 +127,13 @@ export function CommentList({ comments }) {
 function Comment({ comment }) {
   const { t } = useT()
   return (
-    <li className="rounded-lg border border-black/10 bg-white px-3 py-2">
-      <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
-        <span className="min-w-0 text-sm font-semibold text-ink wrap-anywhere">{comment.author_name}</span>
-        <span className="font-semibold text-gold-text">{t(`role.${comment.author_role}`)}</span>
+    <li className="rounded-lg border border-line bg-field px-3 py-2">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-body">
+        <span className="min-w-0 text-sm font-semibold text-heading wrap-anywhere">{comment.author_name}</span>
+        <span className="font-semibold text-body">{t(`role.${comment.author_role}`)}</span>
         <time dateTime={comment.created_at}>{formatDateTime(comment.created_at)}</time>
       </p>
-      <p className="mt-0.5 whitespace-pre-line text-sm text-ink wrap-anywhere">{comment.body}</p>
+      <p className="mt-0.5 whitespace-pre-line text-sm text-body wrap-anywhere">{comment.body}</p>
     </li>
   )
 }
@@ -143,7 +143,7 @@ export function CommentField({ label, value, onChange, readOnly, invalid = false
   const id = useId()
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
+      <label htmlFor={id} className="block text-sm font-medium text-heading">
         {label}
       </label>
       <textarea
@@ -158,7 +158,7 @@ export function CommentField({ label, value, onChange, readOnly, invalid = false
         aria-describedby={`${id}-count`}
         className={`${inputClass} resize-y text-sm`}
       />
-      <p id={`${id}-count`} className="mt-0.5 text-right text-xs text-muted">
+      <p id={`${id}-count`} className="mt-0.5 text-right text-xs text-body">
         {value.length}/{MAX_COMMENT_LENGTH}
       </p>
     </div>
@@ -208,8 +208,8 @@ function CommentForm({ label, initialText = '', emptyMessage, takeFocus, onSave,
   }
 
   return (
-    // scroll margins: the sticky header and footer must not cover the form
-    <form ref={formRef} onSubmit={handleSubmit} noValidate className="scroll-mb-28 scroll-mt-32 space-y-2">
+    // scroll margins: the sticky header must not cover the form
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="scroll-mb-4 scroll-mt-32 space-y-2">
       <CommentField
         label={label}
         fieldRef={fieldRef}
@@ -227,7 +227,7 @@ function CommentForm({ label, initialText = '', emptyMessage, takeFocus, onSave,
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center justify-center rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-gold-bright transition hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-60"
+          className={primaryButtonClass}
         >
           {saving ? t('common.saving') : t('common.save')}
         </button>
@@ -235,7 +235,7 @@ function CommentForm({ label, initialText = '', emptyMessage, takeFocus, onSave,
           type="button"
           onClick={handleCancel}
           disabled={saving}
-          className="rounded-lg border border-black/20 bg-white px-4 py-2 text-sm font-medium text-ink transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-60"
+          className={secondaryButtonClass}
         >
           {t('common.cancel')}
         </button>

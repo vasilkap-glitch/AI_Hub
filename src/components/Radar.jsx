@@ -1,29 +1,24 @@
-// Thin gold radar rings with a slow sweep and the logo in the centre.
+// Thin radar rings with one red sector that turns slowly. It lies behind the login / sign-up card.
 // The sweep stops for users who prefer reduced motion (see index.css).
 export default function Radar({ className = '' }) {
   return (
     <div className={`radar ${className}`} aria-hidden="true">
-      <div className="radar-glow" />
-      <svg viewBox="0 0 200 200" className="absolute inset-0 h-full w-full">
-        <g fill="none" stroke="#D4AF37">
-          <circle cx="100" cy="100" r="98" strokeOpacity="0.22" strokeWidth="0.6" />
-          <circle cx="100" cy="100" r="76" strokeOpacity="0.30" strokeWidth="0.6" />
-          <circle cx="100" cy="100" r="54" strokeOpacity="0.40" strokeWidth="0.6" />
-          <line x1="2" y1="100" x2="198" y2="100" strokeOpacity="0.12" strokeWidth="0.5" />
-          <line x1="100" y1="2" x2="100" y2="198" strokeOpacity="0.12" strokeWidth="0.5" />
+      <svg viewBox="0 0 200 200" className="h-full w-full" fill="none" strokeWidth="1">
+        <g className="stroke-ring-1">
+          <circle cx="100" cy="100" r="99" vectorEffect="non-scaling-stroke" />
+          <circle cx="100" cy="100" r="54" vectorEffect="non-scaling-stroke" />
         </g>
-        <g fill="#D4AF37">
-          <circle cx="152" cy="62" r="1.6" fillOpacity="0.8" />
-          <circle cx="44" cy="132" r="1.3" fillOpacity="0.6" />
-          <circle cx="138" cy="160" r="1.1" fillOpacity="0.5" />
+        <g className="stroke-ring-2">
+          <circle cx="100" cy="100" r="77" vectorEffect="non-scaling-stroke" />
+          <circle cx="100" cy="100" r="31" vectorEffect="non-scaling-stroke" />
+          <path d="M1 100h198M100 1v198" vectorEffect="non-scaling-stroke" />
+        </g>
+        {/* A 50° sector; the sweep line is its leading edge. */}
+        <g className="radar-sweep">
+          <path d="M100 100 24.16 36.36A99 99 0 0 1 100 1Z" className="fill-brand" fillOpacity="0.16" />
+          <path d="M100 100V1" className="stroke-brand" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
         </g>
       </svg>
-      <div className="radar-sweep" />
-      <img
-        src="/transability_icon.svg"
-        alt=""
-        className="absolute left-1/2 top-1/2 h-[46%] w-[46%] -translate-x-1/2 -translate-y-1/2 rounded-[22%] shadow-[0_0_40px_rgba(212,175,55,0.35)] ring-1 ring-gold/40"
-      />
     </div>
   )
 }

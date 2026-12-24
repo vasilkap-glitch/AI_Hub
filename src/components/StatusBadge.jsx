@@ -1,25 +1,22 @@
 import { useT } from '../i18n'
-import { statusLabel } from '../lib/statuses'
+import { IN_USE, REJECTED, statusLabel } from '../lib/statuses'
+import { CheckIcon, ClockIcon, WarningIcon } from './icons'
 
-// Coloured pill for a use case status. All pairs meet WCAG AA (4.5:1).
-const styles = {
-  Idea: 'bg-paper text-ink ring-1 ring-black/15',
-  'Manager approved': 'bg-sky-100 text-sky-900',
-  'Committee approved': 'bg-indigo-100 text-indigo-900',
-  'In development': 'bg-violet-100 text-violet-900',
-  Testing: 'bg-amber-100 text-amber-900',
-  'In use': 'bg-green-100 text-green-900',
-  Rejected: 'bg-red-50 text-danger ring-1 ring-danger/20',
+// Pill for a use case status: always an icon and the text, never color only. All pairs meet WCAG AA (4.5:1).
+const special = {
+  [IN_USE]: { Icon: CheckIcon, className: 'border-ok-line bg-ok text-ok-text' },
+  [REJECTED]: { Icon: WarningIcon, className: 'border-brand bg-bad text-bad-text' },
 }
+const neutral = { Icon: ClockIcon, className: 'border-bar bg-neutral-badge text-heading' }
 
 export default function StatusBadge({ status }) {
   const { t } = useT()
+  const { Icon, className } = special[status] ?? neutral
   return (
     <span
-      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-        styles[status] ?? styles.Idea
-      }`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${className}`}
     >
+      <Icon className="h-3 w-3" />
       {statusLabel(status, t)}
     </span>
   )

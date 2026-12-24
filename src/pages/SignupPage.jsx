@@ -61,8 +61,8 @@ export default function SignupPage() {
 
   return (
     <AuthLayout>
-      <div className="rounded-2xl bg-white p-5 text-ink shadow-2xl ring-1 ring-gold/30 sm:p-6">
-        <h1 className="font-display text-2xl font-bold">{t('signup.title')}</h1>
+      <div className="glass-card p-5 shadow-2xl sm:p-6">
+        <h1 className="font-display text-2xl font-bold text-heading">{t('signup.title')}</h1>
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <FormField label={t('signup.fullName')} htmlFor="full_name">
             <input
@@ -118,17 +118,17 @@ export default function SignupPage() {
             {error || (areaStatus === 'error' ? t('signup.areasFailedHelp') : '')}
           </ErrorMessage>
           {info && (
-            <p role="status" className="rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-sm text-ink">
+            <p role="status" className="rounded-lg border border-ok-line bg-ok px-3 py-2 text-sm text-ok-text">
               {info}
             </p>
           )}
-          <button type="submit" disabled={busy || areaStatus !== 'ready'} className={primaryButtonClass}>
+          <button type="submit" disabled={busy || areaStatus !== 'ready'} className={`${primaryButtonClass} w-full`}>
             {busy ? t('signup.busy') : t('common.signUp')}
           </button>
         </form>
-        <p className="mt-3 text-sm text-muted">
+        <p className="mt-3 text-sm text-body">
           {t('signup.haveAccount')}{' '}
-          <Link to="/login" className="font-semibold text-gold-text underline underline-offset-4 hover:text-ink">
+          <Link to="/login" className="link">
             {t('common.logIn')}
           </Link>
         </p>
