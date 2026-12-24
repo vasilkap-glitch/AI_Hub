@@ -5,9 +5,6 @@
 export default {
   // Brand
   'app.name': 'AI Use-Case Tracker',
-  'brand.wordmark': 'TRANS·ABILITY',
-  'brand.name': 'Trans·Ability',
-  'brand.trademark': 'Trans·Ability™',
   'brand.motto': 'From scattered to clear.',
 
   // Common: words used in more than one place
@@ -61,7 +58,7 @@ export default {
   'nav.logOut': 'Log out',
 
   // Footer
-  'footer.copyright': '© {year}',
+  'footer.copyright': '© {year} Würth Macedonia · Powered by Trans·Ability',
   'footer.github': 'GitHub repository',
 
   // Password field
