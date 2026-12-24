@@ -7,7 +7,7 @@ import ManagerComment from './ManagerComment'
 // How many comments are visible before the user opens the earlier ones.
 const NEWEST_COUNT = 10
 
-const ROLE_LABELS = { employee: 'Employee', manager: 'Manager' }
+const ROLE_LABELS = { employee: 'Employee', manager: 'Manager', reviewer: 'Reviewer', admin: 'Admin' }
 
 // The comments under one use case: the manager comment on top (read-only), then the thread from
 // oldest to newest, then "Add comment". That button is replaced by the comment field with Save and Cancel.
@@ -16,7 +16,7 @@ const ROLE_LABELS = { employee: 'Employee', manager: 'Manager' }
 // The field closes only after ''; after an error the typed text stays.
 // statusDraft (Review only): a status that is chosen but not saved yet. It opens the field and
 // makes the comment required for the status change. onCancel restores the old status.
-// onSaveManagerComment(item, text) (Review only) adds "Edit" to the manager comment; the field then
+// onSaveManagerComment(item, text) (Review only, when the user may change it) adds "Edit" to the manager comment; the field then
 // takes the place of the manager comment. Only one field can be open at a time.
 export default function CommentThread({
   item,

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { loadDepartments } from '../lib/areas'
+import AreaSelect from '../components/AreaSelect'
 import AuthLayout from '../components/AuthLayout'
 import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
@@ -10,27 +12,24 @@ export default function SignupPage() {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [departmentId, setDepartmentId] = useState('')
+  const [areaId, setAreaId] = useState('')
   const [departments, setDepartments] = useState([])
-  const [deptStatus, setDeptStatus] = useState('loading') // loading | ready | error
+  const [areaStatus, setAreaStatus] = useState('loading') // loading | ready | error
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // Departments are readable by signed-out visitors (RLS policy departments_select_all).
+  // Departments and areas are readable by signed-out visitors (RLS policies departments_select_all
+  // and areas_select_all).
   useEffect(() => {
-    supabase
-      .from('departments')
-      .select('id, name')
-      .order('name')
-      .then(({ data, error }) => {
-        if (error) {
-          setDeptStatus('error')
-        } else {
-          setDepartments(data)
-          setDeptStatus('ready')
-        }
-      })
+    loadDepartments().then(({ data, error }) => {
+      if (error) {
+        setAreaStatus('error')
+      } else {
+        setDepartments(data)
+        setAreaStatus('ready')
+      }
+    })
   }, [])
 
   async function handleSubmit(e) {
@@ -39,14 +38,14 @@ export default function SignupPage() {
     setInfo('')
 
     if (!fullName.trim()) return setError('Please enter your full name.')
-    if (!departmentId) return setError('Please choose your department.')
+    if (!areaId) return setError('Please choose your area.')
     if (password.length < 6) return setError('The password must have at least 6 characters.')
 
     setBusy(true)
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { full_name: fullName.trim(), department_id: departmentId } },
+      options: { data: { full_name: fullName.trim(), area_id: areaId } },
     })
     setBusy(false)
 
@@ -95,38 +94,33 @@ export default function SignupPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </FormField>
-          <FormField label="Department" htmlFor="department">
-            <select
-              id="department"
+          <FormField label="Area of work" htmlFor="area">
+            <AreaSelect
+              id="area"
               required
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-              disabled={deptStatus !== 'ready'}
+              departments={departments}
+              placeholder={
+                areaStatus === 'loading'
+                  ? 'Loading areas…'
+                  : areaStatus === 'error'
+                    ? 'Could not load areas'
+                    : 'Choose your area'
+              }
+              value={areaId}
+              onChange={(e) => setAreaId(e.target.value)}
+              disabled={areaStatus !== 'ready'}
               className={inputClass}
-            >
-              <option value="">
-                {deptStatus === 'loading'
-                  ? 'Loading departments…'
-                  : deptStatus === 'error'
-                    ? 'Could not load departments'
-                    : 'Choose your department'}
-              </option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+            />
           </FormField>
           <ErrorMessage>
-            {error || (deptStatus === 'error' ? 'Departments could not be loaded. Refresh the page.' : '')}
+            {error || (areaStatus === 'error' ? 'Areas could not be loaded. Refresh the page.' : '')}
           </ErrorMessage>
           {info && (
             <p role="status" className="rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-sm text-ink">
               {info}
             </p>
           )}
-          <button type="submit" disabled={busy || deptStatus !== 'ready'} className={primaryButtonClass}>
+          <button type="submit" disabled={busy || areaStatus !== 'ready'} className={primaryButtonClass}>
             {busy ? 'Creating account…' : 'Sign up'}
           </button>
         </form>

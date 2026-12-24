@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { loadDepartments } from '../lib/areas'
 import { friendlyError } from '../lib/useCases'
 import { ErrorMessage } from '../components/FormField'
 import TotalHoursCard from '../components/dashboard/TotalHoursCard'
@@ -7,7 +8,7 @@ import StatusCountCard from '../components/dashboard/StatusCountCard'
 import DepartmentHoursCard from '../components/dashboard/DepartmentHoursCard'
 import ToolsCard from '../components/dashboard/ToolsCard'
 
-// "Dashboard": manager-only (ManagerRoute). The data is loaded once and every card is computed
+// "Dashboard": for managers and higher (ManagerRoute). The data is loaded once and every card is computed
 // in the browser from that list. The real protection is the database policy use_cases_select_manager.
 export default function DashboardPage() {
   const [useCases, setUseCases] = useState([])
@@ -19,8 +20,8 @@ export default function DashboardPage() {
     setLoading(true)
     setLoadError('')
     const [cases, depts] = await Promise.all([
-      supabase.from('use_cases').select('status, hours_saved_per_week, ai_tool, department_id, departments(name)'),
-      supabase.from('departments').select('id, name').order('name'),
+      supabase.from('use_cases').select('status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)'),
+      loadDepartments(),
     ])
     const error = cases.error || depts.error
     if (error) {

@@ -1,8 +1,8 @@
 // Shared values and helpers for use cases.
 // The allowed values must match the CHECK constraints in supabase/migrations.
+// The statuses are in statuses.js.
 
 export const AI_TOOLS = ['ChatGPT', 'Claude', 'Copilot', 'Gemini', 'Other']
-export const STATUSES = ['Idea', 'Testing', 'In use', 'Rejected']
 
 // Max length of the tool name typed when ai_tool = 'Other' (also checked in the database).
 export const MAX_OTHER_TOOL_LENGTH = 50
@@ -59,7 +59,7 @@ export function friendlyError(error, action = 'complete this action') {
     return 'Some of the values are not valid. Check the form and try again.'
   }
   if (error.code === '23503') {
-    return 'The selected department no longer exists. Pick another one.'
+    return 'The selected area no longer exists. Pick another one.'
   }
   return `Could not ${action}. Please try again. (${message || 'unknown error'})`
 }

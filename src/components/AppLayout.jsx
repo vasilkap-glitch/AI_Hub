@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { useAuth } from '../lib/auth'
+import { hasRole, useAuth } from '../lib/auth'
 import Footer from './Footer'
 
 // Inner pages: dark header, flat light background, light footer. No radar here.
@@ -33,7 +33,7 @@ export default function AppLayout() {
             <NavLink to="/my-use-cases" className={navClass}>
               My use cases
             </NavLink>
-            {profile?.role === 'manager' && (
+            {hasRole(profile, 'manager') && (
               <>
                 <NavLink to="/review" className={navClass}>
                   Review

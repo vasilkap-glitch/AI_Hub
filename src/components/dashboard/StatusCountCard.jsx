@@ -23,7 +23,7 @@ export default function StatusCountCard({ useCases, loading }) {
         ) : (
           <ul className="space-y-3">
             {rows.map((row) => (
-              <li key={row.label} className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-2">
+              <li key={row.label} className="grid grid-cols-[minmax(0,9.5rem)_1fr_auto] items-center gap-2">
                 <span className="min-w-0">
                   <StatusBadge status={row.label} />
                 </span>
