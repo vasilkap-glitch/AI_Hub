@@ -44,8 +44,8 @@ export default function LoginPage() {
 
   return (
     <AuthLayout>
-      <div className="rounded-2xl bg-white p-5 text-ink shadow-2xl ring-1 ring-gold/30 sm:p-6">
-        <h1 className="font-display text-2xl font-bold">{t('common.logIn')}</h1>
+      <div className="glass-card p-5 shadow-2xl sm:p-6">
+        <h1 className="font-display text-2xl font-bold text-heading">{t('common.logIn')}</h1>
         <form
           onSubmit={handleSubmit}
           onPointerDownCapture={unlock}
@@ -79,13 +79,13 @@ export default function LoginPage() {
             />
           </FormField>
           <ErrorMessage>{error}</ErrorMessage>
-          <button type="submit" disabled={busy} className={primaryButtonClass}>
+          <button type="submit" disabled={busy} className={`${primaryButtonClass} w-full`}>
             {busy ? t('login.busy') : t('common.logIn')}
           </button>
         </form>
-        <p className="mt-3 text-sm text-muted">
+        <p className="mt-3 text-sm text-body">
           {t('login.noAccount')}{' '}
-          <Link to="/signup" className="font-semibold text-gold-text underline underline-offset-4 hover:text-ink">
+          <Link to="/signup" className="link">
             {t('common.signUp')}
           </Link>
         </p>

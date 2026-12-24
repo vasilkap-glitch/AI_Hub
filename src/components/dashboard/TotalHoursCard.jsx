@@ -9,19 +9,19 @@ export default function TotalHoursCard({ useCases, loading }) {
   return (
     <section
       aria-labelledby="card-total-hours"
-      className="rounded-2xl border-t-4 border-gold bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5"
+      className="card p-4 sm:p-5"
     >
-      <h2 id="card-total-hours" className="font-display text-lg font-bold text-ink">
+      <h2 id="card-total-hours" className="font-display text-lg font-bold text-heading">
         {t('dashboard.totalHours')}
       </h2>
-      <p className="text-sm text-muted">{t('dashboard.totalHoursHint', { status: statusLabel(IN_USE, t) })}</p>
+      <p className="text-sm text-body">{t('dashboard.totalHoursHint', { status: statusLabel(IN_USE, t) })}</p>
       <div className="mt-4">
         {loading ? (
-          <p className="text-muted">{t('common.loading')}</p>
+          <p className="text-body">{t('common.loading')}</p>
         ) : useCases.length === 0 ? (
-          <p className="text-muted">{t('common.noUseCases')}</p>
+          <p className="text-body">{t('common.noUseCases')}</p>
         ) : (
-          <p className="font-display text-4xl font-bold text-ink">{formatHours(totalHoursInUse(useCases), t)}</p>
+          <p className="font-display text-4xl font-bold text-heading">{formatHours(totalHoursInUse(useCases), t)}</p>
         )}
       </div>
     </section>

@@ -46,7 +46,7 @@ export default function ProblemPreview({ text, variant = 'table' }) {
       <p
         ref={ref}
         id={id}
-        className={`text-muted ${
+        className={`text-body ${
           expanded ? `whitespace-pre-line wrap-anywhere ${sizeClass}` : collapsedClass[variant]
         }`}
       >
@@ -58,7 +58,7 @@ export default function ProblemPreview({ text, variant = 'table' }) {
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-controls={id}
-          className="mt-0.5 rounded text-xs font-semibold text-gold-text underline underline-offset-2 hover:text-ink"
+          className="mt-0.5 link text-xs"
         >
           {expanded ? t('preview.showLess') : t('preview.showMore')}
         </button>

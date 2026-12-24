@@ -1,18 +1,46 @@
 @import "tailwindcss";
 
-/* Trans·Ability brand tokens.
-   gold      #D4AF37  decorative only on light backgrounds (contrast 2.1:1 on white)
-   gold-text #7A5C00  gold-toned text that passes WCAG AA on white and paper */
+/* Design tokens: the only place where colors are written. In components use the names (bg-card, text-body, ...).
+   Red (brand, brand-bright, brand-deep) is never a text color on dark: only buttons, the active menu tab,
+   lines, glows and bars. Emphasised text that needs a red tone uses accent.
+   bar (#959595) is only for borders, bars and small decorations, never for text. */
 @theme {
-  --color-ink: #111111;
-  --color-ink-soft: #1c1c1f;
-  --color-gold: #d4af37;
-  --color-gold-bright: #e6c65a;
-  --color-gold-text: #7a5c00;
-  --color-paper: #f7f6f2;
-  --color-muted: #55524b;       /* body-muted text on white / paper */
-  --color-muted-dark: #bdb7a8;  /* muted text on ink */
-  --color-danger: #b42318;
+  /* surfaces */
+  --color-page: #131215;
+  --color-card: #1a191d;
+  --color-header: #1e1d20;
+  --color-thead: #24222a;
+  --color-field: #121114;
+
+  /* borders */
+  --color-line: #3a363a;
+  --color-field-line: #4a484b;
+  --color-bar: #959595;
+
+  /* brand red */
+  --color-brand: #cc0000;
+  --color-brand-bright: #e01010;
+  --color-brand-deep: #b00000;
+
+  /* text */
+  --color-heading: #ffffff;     /* headings and values */
+  --color-body: #dedede;        /* supporting text */
+  --color-accent: #ff8a8a;      /* red-toned text, focus ring */
+
+  /* status and messages */
+  --color-ok: #173d26;
+  --color-ok-text: #bff0cf;
+  --color-ok-line: #2f7a4a;
+  --color-bad: #4a1212;
+  --color-bad-text: #ffd0d0;
+  --color-neutral-badge: #3a3a3a;
+  --color-rejected-bar: #8a2222;
+  --color-delete: #8a1111;
+  --color-delete-line: #ff6b6b;
+
+  /* radar rings */
+  --color-ring-1: #4a4849;
+  --color-ring-2: #403e3f;
 
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -24,52 +52,214 @@ body,
   min-height: 100%;
 }
 
+html {
+  background: var(--color-page);
+  color-scheme: dark; /* dark scrollbars, dropdown lists and number arrows */
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
-  background: var(--color-paper);
-  color: var(--color-ink);
+  color: var(--color-body);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Two soft corner glows behind every page. Fixed, so they stay in the corners while scrolling. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(204, 0, 0, 0.26), transparent min(620px, 70%)),
+    radial-gradient(circle at 0% 100%, rgba(96, 93, 92, 0.24), transparent min(620px, 70%));
 }
 
 /* Visible keyboard focus everywhere */
 :focus-visible {
-  outline: 2px solid var(--color-gold);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-/* ---------- Radar (login and sign-up only) ---------- */
+@layer components {
+  /* ---------- Cards ---------- */
+  .card,
+  .card-gray {
+    --glow: rgba(204, 0, 0, 0.3);
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    background: radial-gradient(ellipse 75% 130px at 50% 0, var(--glow), transparent 72%) var(--color-card);
+  }
+
+  .card-gray {
+    --glow: rgba(150, 150, 160, 0.26);
+  }
+
+  /* A table in a card: no glow, the header row has the red line on top. */
+  .table-card {
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-top: 2px solid var(--color-brand);
+    border-radius: 12px;
+    background: var(--color-card);
+  }
+
+  .glass-card {
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+    backdrop-filter: blur(6px); /* the radar lines behind the card never disturb the text */
+  }
+
+  .manager-comment {
+    border-left: 3px solid var(--color-brand);
+    border-radius: 8px;
+    background: linear-gradient(90deg, rgba(204, 0, 0, 0.18), transparent 45%) var(--color-field);
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 0.625rem 1rem;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #ffffff;
+    transition: background-color 0.15s, border-color 0.15s, filter 0.15s;
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .btn-sm {
+    padding: 0.375rem 0.625rem;
+    font-size: 14px;
+  }
+
+  .btn-primary,
+  .tab-active {
+    background: linear-gradient(180deg, var(--color-brand-bright), var(--color-brand-deep)) border-box;
+    color: #ffffff;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(0.88); /* darker, so white text keeps its contrast */
+  }
+
+  .btn-secondary {
+    border-color: var(--color-bar);
+    background: transparent;
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  /* "Delete" in a list: secondary shape with a red line */
+  .btn-delete-outline {
+    border-color: var(--color-delete-line);
+    background: transparent;
+  }
+
+  .btn-delete-outline:hover:not(:disabled) {
+    background: var(--color-bad);
+  }
+
+  /* The final "Yes, delete": darker than the primary red, with a light red border */
+  .btn-delete {
+    border-color: var(--color-delete-line);
+    background: var(--color-delete);
+  }
+
+  .btn-delete:hover:not(:disabled) {
+    background: #6f0d0d;
+  }
+
+  .link {
+    border-radius: 4px;
+    color: var(--color-heading);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--color-brand-bright);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
+  .link:hover {
+    color: var(--color-accent);
+  }
+
+  /* ---------- Inputs, selects, textareas ---------- */
+  .field {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--color-field-line);
+    border-radius: 8px;
+    background-color: var(--color-field);
+    padding: 0.5rem 0.75rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-body);
+  }
+
+  .field::placeholder {
+    color: rgba(222, 222, 222, 0.6);
+  }
+
+  .field:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .field[aria-invalid="true"] {
+    border-color: var(--color-accent);
+  }
+
+  .field option,
+  .field optgroup {
+    background-color: var(--color-field);
+    color: var(--color-body);
+  }
+
+  /* The browser paints autofilled fields in its own color; keep ours. */
+  .field:autofill {
+    box-shadow: inset 0 0 0 100px var(--color-field);
+    -webkit-text-fill-color: var(--color-body);
+    caret-color: var(--color-body);
+  }
+}
+
+/* Outside the layer, so it wins over the general :focus-visible rule. */
+.field:focus {
+  border-color: var(--color-accent);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 0;
+}
+
+/* ---------- Login and sign-up only: red glow at the top and the radar ---------- */
 
 .auth-bg {
   background:
-    radial-gradient(ellipse at 30% 45%, rgba(212, 175, 55, 0.16), transparent 55%),
-    linear-gradient(135deg, #0e0e10 0%, #17140e 55%, #2a2210 100%);
+    radial-gradient(ellipse 70% 60% at 50% 0%, rgba(204, 0, 0, 0.4), transparent 75%),
+    var(--color-page);
 }
 
 .radar {
-  position: relative;
   aspect-ratio: 1 / 1;
+  pointer-events: none;
 }
 
 .radar-sweep {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background: conic-gradient(
-    from 0deg,
-    rgba(212, 175, 55, 0) 0deg,
-    rgba(212, 175, 55, 0) 300deg,
-    rgba(212, 175, 55, 0.22) 360deg
-  );
+  transform-origin: 50% 50%;
   animation: radar-spin 9s linear infinite;
-}
-
-.radar-glow {
-  position: absolute;
-  inset: 18%;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(212, 175, 55, 0.28), transparent 70%);
-  filter: blur(8px);
 }
 
 @keyframes radar-spin {
@@ -79,7 +269,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .radar-sweep {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

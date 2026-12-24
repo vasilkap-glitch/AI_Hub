@@ -6,7 +6,7 @@ import { COMMENT_COLUMNS, formatAiTool, formatHours, friendlyError } from '../li
 import { formatArea, loadDepartments } from '../lib/areas'
 import { addComment, appendComment } from '../lib/comments'
 import { FIRST_STATUS, canAuthorDelete, isContentLocked, statusLabel } from '../lib/statuses'
-import { ErrorMessage } from '../components/FormField'
+import { ErrorMessage, primaryButtonClass } from '../components/FormField'
 import UseCaseForm from '../components/UseCaseForm'
 import StatusBadge from '../components/StatusBadge'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -161,31 +161,31 @@ export default function MyUseCasesPage() {
   // While an existing use case is being edited, hide it from the list below the form.
   const visibleItems = editing && editing !== 'new' ? items.filter((item) => item.id !== editing.id) : items
 
-  const deleteName = <span className="font-semibold text-ink">{toDelete?.title}</span>
+  const deleteName = <span className="font-semibold text-heading">{toDelete?.title}</span>
 
   return (
     <div ref={topRef} className="scroll-mt-4 space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-ink">{t('nav.myUseCases')}</h1>
-          <p className="mt-1 text-muted">
-            {t('myUseCases.subtitle')}
-            {profile?.areas ? ` · ${formatArea(profile.areas)}` : ''}
-          </p>
-        </div>
-        {!editing && (
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0 font-display text-2xl font-bold text-heading sm:text-3xl">{t('nav.myUseCases')}</h1>
+          {/* The only create button. Disabled while a form is open, so a click cannot discard typed text. */}
           <button
             type="button"
             onClick={() => openForm('new')}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2.5 font-semibold text-gold-bright transition hover:bg-ink-soft"
+            disabled={Boolean(editing)}
+            className={`${primaryButtonClass} shrink-0`}
           >
             <span aria-hidden="true">+</span> {t('myUseCases.new')}
           </button>
-        )}
+        </div>
+        <p className="mt-1 text-body">
+          {t('myUseCases.subtitle')}
+          {profile?.areas ? ` · ${formatArea(profile.areas)}` : ''}
+        </p>
       </div>
 
       {notice && (
-        <p role="status" className="rounded-lg border border-green-700/30 bg-green-50 px-3 py-2 text-sm text-green-900">
+        <p role="status" className="rounded-lg border border-ok-line bg-ok px-3 py-2 text-sm text-ok-text">
           {notice}
         </p>
       )}
@@ -205,16 +205,16 @@ export default function MyUseCasesPage() {
       )}
 
       {loading ? (
-        <p className="text-muted">{t('myUseCases.loading')}</p>
+        <p className="text-body">{t('myUseCases.loading')}</p>
       ) : loadError ? (
         <div className="space-y-3">
           <ErrorMessage>{loadError}</ErrorMessage>
-          <button type="button" onClick={loadUseCases} className="text-sm font-semibold text-gold-text underline">
+          <button type="button" onClick={loadUseCases} className="link text-sm">
             {t('common.tryAgain')}
           </button>
         </div>
       ) : items.length === 0 ? (
-        <EmptyState onAdd={editing ? null : () => openForm('new')} />
+        <EmptyState />
       ) : visibleItems.length === 0 ? null : (
         <UseCaseList items={visibleItems} onEdit={openForm} onDelete={setToDelete} onSaveComment={saveComment} />
       )}
@@ -239,23 +239,16 @@ export default function MyUseCasesPage() {
   )
 }
 
-function EmptyState({ onAdd }) {
+function EmptyState() {
   const { t } = useT()
   return (
-    <section className="rounded-2xl border border-dashed border-gold bg-white px-5 py-10 text-center">
-      <h2 className="font-display text-xl font-bold text-ink">{t('common.noUseCases')}</h2>
-      <p className="mx-auto mt-2 max-w-md text-muted">
-        {t('myUseCases.emptyText')}
+    <section className="card-gray px-5 py-10 text-center">
+      <h2 className="font-display text-xl font-bold text-heading">{t('common.noUseCases')}</h2>
+      <p className="mx-auto mt-2 max-w-md text-body">
+        {t('myUseCases.emptyHint', {
+          button: <span className="font-semibold text-heading">+ {t('myUseCases.new')}</span>,
+        })}
       </p>
-      {onAdd && (
-        <button
-          type="button"
-          onClick={onAdd}
-          className="mt-5 inline-flex items-center justify-center rounded-lg bg-ink px-4 py-2.5 font-semibold text-gold-bright transition hover:bg-ink-soft"
-        >
-          {t('myUseCases.addFirst')}
-        </button>
-      )}
     </section>
   )
 }
@@ -265,7 +258,7 @@ function LockedNote({ item }) {
   const { t } = useT()
   if (!isContentLocked(item)) return null
   return (
-    <p className="mb-2 text-xs text-muted">
+    <p className="mb-2 text-xs text-body">
       {t('myUseCases.lockedNote', { status: statusLabel(item.status, t) })}
     </p>
   )
@@ -281,7 +274,7 @@ function RowActions({ item, onEdit, onDelete }) {
           type="button"
           onClick={() => onEdit(item)}
           aria-label={t('myUseCases.editLabel', { title: item.title })}
-          className="rounded-md border border-black/20 bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-paper"
+          className="btn btn-secondary btn-sm"
         >
           {t('common.edit')}
         </button>
@@ -291,7 +284,7 @@ function RowActions({ item, onEdit, onDelete }) {
           type="button"
           onClick={() => onDelete(item)}
           aria-label={t('myUseCases.deleteLabel', { title: item.title })}
-          className="rounded-md border border-danger/40 bg-white px-3 py-1.5 text-sm font-medium text-danger transition hover:bg-red-50"
+          className="btn btn-delete-outline btn-sm"
         >
           {t('common.delete')}
         </button>
@@ -305,14 +298,14 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
   return (
     <>
       {/* Wide screens (768px and up): table */}
-      <div className="hidden overflow-hidden rounded-2xl border-t-4 border-gold bg-white shadow-sm ring-1 ring-black/5 md:block">
+      <div className="table-card hidden md:block">
         <table className="w-full table-fixed text-left text-sm">
-          <thead className="bg-ink text-xs uppercase tracking-wider text-gold-bright">
+          <thead className="bg-thead text-xs uppercase tracking-wider text-body">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">{t('common.title')}</th>
               <th scope="col" className="w-28 px-4 py-3 font-semibold">{t('common.aiTool')}</th>
               <th scope="col" className="w-24 px-4 py-3 font-semibold">{t('common.hoursPerWeek')}</th>
-              <th scope="col" className="w-44 px-4 py-3 font-semibold">{t('common.status')}</th>
+              <th scope="col" className="w-46 px-4 py-3 font-semibold">{t('common.status')}</th>
               <th scope="col" className="w-40 px-4 py-3 font-semibold">
                 <span className="sr-only">{t('myUseCases.columnActions')}</span>
               </th>
@@ -320,14 +313,14 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
           </thead>
           {/* One tbody per use case: the data row, and the comments below it at full width. */}
           {items.map((item) => (
-            <tbody key={item.id} className="border-t border-black/10">
+            <tbody key={item.id} className="border-t border-line">
               <tr className="align-top">
                 <td className="px-4 py-3">
-                  <p className="break-words font-semibold text-ink">{item.title}</p>
+                  <p className="break-words font-semibold text-heading">{item.title}</p>
                   <ProblemPreview text={item.problem} variant="table" />
                 </td>
-                <td className="break-words px-4 py-3 text-ink">{formatAiTool(item, t)}</td>
-                <td className="px-4 py-3 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week, t)}</td>
+                <td className="break-words px-4 py-3 text-heading">{formatAiTool(item, t)}</td>
+                <td className="px-4 py-3 font-display font-semibold text-heading">{formatHours(item.hours_saved_per_week, t)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={item.status} />
                 </td>
@@ -349,26 +342,26 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
       {/* Narrow screens: one card per use case */}
       <ul className="space-y-3 md:hidden">
         {items.map((item) => (
-          <li key={item.id} className="rounded-2xl border-t-4 border-gold bg-white p-4 shadow-sm ring-1 ring-black/5">
+          <li key={item.id} className="card-gray p-4">
             <div className="flex items-start justify-between gap-3">
-              <p className="min-w-0 break-words font-semibold text-ink">{item.title}</p>
+              <p className="min-w-0 break-words font-semibold text-heading">{item.title}</p>
               <StatusBadge status={item.status} />
             </div>
             <ProblemPreview text={item.problem} variant="card" />
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wider text-gold-text">{t('common.aiTool')}</dt>
-                <dd className="mt-0.5 break-words text-ink">{formatAiTool(item, t)}</dd>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-body">{t('common.aiTool')}</dt>
+                <dd className="mt-0.5 break-words text-heading">{formatAiTool(item, t)}</dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wider text-gold-text">{t('common.hoursPerWeek')}</dt>
-                <dd className="mt-0.5 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week, t)}</dd>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-body">{t('common.hoursPerWeek')}</dt>
+                <dd className="mt-0.5 font-display font-semibold text-heading">{formatHours(item.hours_saved_per_week, t)}</dd>
               </div>
             </dl>
             <div className="mt-3 empty:hidden">
               <RowActions item={item} onEdit={onEdit} onDelete={onDelete} />
             </div>
-            <div className="mt-4 border-t border-black/10 pt-3">
+            <div className="mt-4 border-t border-line pt-3">
               <LockedNote item={item} />
               <CommentThread item={item} onSave={onSaveComment} />
             </div>

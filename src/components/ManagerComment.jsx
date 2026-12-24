@@ -3,7 +3,7 @@ import { useT } from '../i18n'
 import { formatDateTime } from '../lib/useCases'
 import { splitComments } from '../lib/comments'
 
-// Read-only manager comment: gold left border, small uppercase label, date and time, the text with
+// Read-only manager comment: red left bar with a faint glow, small uppercase label, date and time, the text with
 // its line breaks. Renders nothing when there is no comment. Used at the top of CommentThread.
 // comments: all comments of the use case; the old versions of the manager comment are shown here.
 // onEdit (Review only) adds the "Edit" button.
@@ -12,10 +12,10 @@ export default function ManagerComment({ text, at, comments, onEdit, editLabel }
   const { previousVersions } = splitComments(comments)
   if (!text && previousVersions.length === 0) return null
   return (
-    <div className="rounded-lg border-l-4 border-gold bg-paper px-3 py-2">
+    <div className="manager-comment px-3 py-2">
       <div className="flex items-start justify-between gap-2">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted">
-          <span className="font-semibold uppercase tracking-wider text-gold-text">{t('common.managerComment')}</span>
+        <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-body">
+          <span className="font-semibold uppercase tracking-wider text-heading">{t('common.managerComment')}</span>
           {at && <time dateTime={at}>{formatDateTime(at)}</time>}
         </p>
         {onEdit && (
@@ -23,13 +23,13 @@ export default function ManagerComment({ text, at, comments, onEdit, editLabel }
             type="button"
             onClick={onEdit}
             aria-label={editLabel}
-            className="rounded-md border border-black/20 bg-white px-2.5 py-1 text-xs font-medium text-ink transition hover:bg-paper"
+            className="btn btn-secondary btn-sm"
           >
             {t('common.edit')}
           </button>
         )}
       </div>
-      <p className="mt-0.5 whitespace-pre-line text-sm text-ink wrap-anywhere">{text}</p>
+      <p className="mt-0.5 whitespace-pre-line text-sm text-body wrap-anywhere">{text}</p>
       {previousVersions.length > 0 && <PreviousVersions versions={previousVersions} />}
     </div>
   )
@@ -47,13 +47,13 @@ function PreviousVersions({ versions }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={id}
-        className="rounded text-xs font-semibold text-gold-text underline underline-offset-2 hover:text-ink"
+        className="link text-xs"
       >
         {t('comments.previousVersions', { count: versions.length })}
       </button>
-      <ul id={id} hidden={!open} className="mt-1.5 space-y-1.5 text-xs text-muted">
+      <ul id={id} hidden={!open} className="mt-1.5 space-y-1.5 text-xs text-body">
         {versions.map((version) => (
-          <li key={version.id} className="border-t border-black/10 pt-1.5">
+          <li key={version.id} className="border-t border-line pt-1.5">
             {version.date && <p className="font-semibold">{version.date}</p>}
             <p className="whitespace-pre-line wrap-anywhere">{version.text}</p>
           </li>

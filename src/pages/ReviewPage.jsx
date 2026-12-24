@@ -12,7 +12,7 @@ import {
 } from '../lib/useCases'
 import { addComment, appendComment, isByManager, previousVersionBody } from '../lib/comments'
 import { STATUSES, managerNextStatuses, statusLabel } from '../lib/statuses'
-import { ErrorMessage, inputClass } from '../components/FormField'
+import { ErrorMessage, inputClass, secondaryButtonClass } from '../components/FormField'
 import StatusBadge from '../components/StatusBadge'
 import ProblemPreview from '../components/ProblemPreview'
 import CommentThread from '../components/CommentThread'
@@ -21,7 +21,7 @@ import CommentThread from '../components/CommentThread'
 // department through use_cases.area_id → areas → departments.
 const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, profiles(full_name, role), areas(name_en, department_id, departments(name_en)), use_case_comments(${COMMENT_COLUMNS})`
 
-const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-gold-text'
+const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-body'
 
 // What the logged-in user may do with one use case. It follows the database trigger
 // protect_use_case_fields, so the page does not offer changes the database would refuse.
@@ -113,16 +113,16 @@ export default function ReviewPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold text-ink">{t('nav.review')}</h1>
-        <p className="mt-1 text-muted">{t('review.subtitle')}</p>
+        <h1 className="font-display text-3xl font-bold text-heading">{t('nav.review')}</h1>
+        <p className="mt-1 text-body">{t('review.subtitle')}</p>
       </div>
 
       <section
         aria-label={t('review.filters')}
-        className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end"
+        className="grid gap-3 card-gray p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end"
       >
         <div>
-          <label htmlFor="filter-status" className="block text-sm font-medium text-ink">
+          <label htmlFor="filter-status" className="block text-sm font-medium text-heading">
             {t('common.status')}
           </label>
           <select
@@ -140,7 +140,7 @@ export default function ReviewPage() {
           </select>
         </div>
         <div>
-          <label htmlFor="filter-department" className="block text-sm font-medium text-ink">
+          <label htmlFor="filter-department" className="block text-sm font-medium text-heading">
             {t('common.department')}
           </label>
           <select
@@ -158,21 +158,21 @@ export default function ReviewPage() {
           </select>
         </div>
         {!loading && !loadError && (
-          <p role="status" aria-live="polite" className="text-sm text-muted sm:col-span-2 lg:col-span-1 lg:pb-2.5">
+          <p role="status" aria-live="polite" className="text-sm text-body sm:col-span-2 lg:col-span-1 lg:pb-2.5">
             {t('review.showing', {
-              shown: <span className="font-semibold text-ink">{filtered.length}</span>,
-              total: <span className="font-semibold text-ink">{items.length}</span>,
+              shown: <span className="font-semibold text-heading">{filtered.length}</span>,
+              total: <span className="font-semibold text-heading">{items.length}</span>,
             })}
           </p>
         )}
       </section>
 
       {loading ? (
-        <p className="text-muted">{t('review.loading')}</p>
+        <p className="text-body">{t('review.loading')}</p>
       ) : loadError ? (
         <div className="space-y-3">
           <ErrorMessage>{loadError}</ErrorMessage>
-          <button type="button" onClick={loadUseCases} className="text-sm font-semibold text-gold-text underline">
+          <button type="button" onClick={loadUseCases} className="link text-sm">
             {t('common.tryAgain')}
           </button>
         </div>
@@ -183,7 +183,7 @@ export default function ReviewPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="mt-5 inline-flex items-center justify-center rounded-lg bg-ink px-4 py-2.5 font-semibold text-gold-bright transition hover:bg-ink-soft"
+            className={`${secondaryButtonClass} mt-5`}
           >
             {t('review.clearFilters')}
           </button>
@@ -202,9 +202,9 @@ export default function ReviewPage() {
 
 function EmptyState({ title, text, children }) {
   return (
-    <section className="rounded-2xl border border-dashed border-gold bg-white px-5 py-10 text-center">
-      <h2 className="font-display text-xl font-bold text-ink">{title}</h2>
-      <p className="mx-auto mt-2 max-w-md text-muted">{text}</p>
+    <section className="card-gray px-5 py-10 text-center">
+      <h2 className="font-display text-xl font-bold text-heading">{title}</h2>
+      <p className="mx-auto mt-2 max-w-md text-body">{text}</p>
       {children}
     </section>
   )
@@ -327,7 +327,7 @@ function useReview(item, rights, onSaved, onCommentAdded) {
 
   return {
     select: rights.note ? (
-      <p className="text-xs text-muted">{rights.note}</p>
+      <p className="text-xs text-body">{rights.note}</p>
     ) : (
       <StatusSelect
         value={statusDraft ?? item.status}
@@ -378,9 +378,9 @@ function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
     <>
       {/* Wide screens (768px and up): table. AI tool and Hours get their own columns from 1024px;
           between 768 and 1024px they are shown under the title so the table never overflows. */}
-      <div className="hidden overflow-hidden rounded-2xl border-t-4 border-gold bg-white shadow-sm ring-1 ring-black/5 md:block">
+      <div className="table-card hidden md:block">
         <table className="w-full table-fixed text-left text-sm">
-          <thead className="bg-ink text-xs uppercase tracking-wider text-gold-bright">
+          <thead className="bg-thead text-xs uppercase tracking-wider text-body">
             <tr>
               <th scope="col" className="w-36 px-4 py-3 font-semibold">{t('review.columnAuthor')}</th>
               <th scope="col" className="px-4 py-3 font-semibold">{t('review.columnUseCase')}</th>
@@ -410,18 +410,18 @@ function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
   const { t } = useT()
   const { select, thread } = useReview(item, rights, onSaved, onCommentAdded)
   return (
-    <tbody className="border-t border-black/10">
+    <tbody className="border-t border-line">
       <tr className="align-top">
         <td className="px-4 py-3">
-          <p className="break-words font-semibold text-ink">{authorName(item, t)}</p>
-          <p className="mt-0.5 break-words text-xs text-muted">{formatArea(item.areas)}</p>
+          <p className="break-words font-semibold text-heading">{authorName(item, t)}</p>
+          <p className="mt-0.5 break-words text-xs text-body">{formatArea(item.areas)}</p>
         </td>
         <td className="px-4 py-3">
           <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 break-words font-semibold text-ink">{item.title}</p>
+            <p className="min-w-0 break-words font-semibold text-heading">{item.title}</p>
             <StatusBadge status={item.status} />
           </div>
-          <p className="mt-0.5 break-words text-xs text-muted lg:hidden">
+          <p className="mt-0.5 break-words text-xs text-body lg:hidden">
             {t('review.toolAndHours', {
               tool: formatAiTool(item, t),
               hours: formatHours(item.hours_saved_per_week, t),
@@ -429,8 +429,8 @@ function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
           </p>
           <ProblemPreview text={item.problem} variant="table" />
         </td>
-        <td className="hidden break-words px-4 py-3 text-ink lg:table-cell">{formatAiTool(item, t)}</td>
-        <td className="hidden px-4 py-3 font-display font-semibold text-ink lg:table-cell">
+        <td className="hidden break-words px-4 py-3 text-heading lg:table-cell">{formatAiTool(item, t)}</td>
+        <td className="hidden px-4 py-3 font-display font-semibold text-heading lg:table-cell">
           {formatHours(item.hours_saved_per_week, t)}
         </td>
         <td className="px-4 py-3">{select}</td>
@@ -450,31 +450,31 @@ function ReviewCard({ item, rights, onSaved, onCommentAdded }) {
   const { t } = useT()
   const { select, thread } = useReview(item, rights, onSaved, onCommentAdded)
   return (
-    <li className="rounded-2xl border-t-4 border-gold bg-white p-4 shadow-sm ring-1 ring-black/5">
+    <li className="card-gray p-4">
       <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 break-words font-semibold text-ink">{item.title}</p>
+        <p className="min-w-0 break-words font-semibold text-heading">{item.title}</p>
         <StatusBadge status={item.status} />
       </div>
       <ProblemPreview text={item.problem} variant="card" />
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
         <div>
           <dt className={labelClass}>{t('review.columnAuthor')}</dt>
-          <dd className="mt-0.5 break-words text-ink">{authorName(item, t)}</dd>
+          <dd className="mt-0.5 break-words text-heading">{authorName(item, t)}</dd>
         </div>
         <div>
           <dt className={labelClass}>{t('common.area')}</dt>
-          <dd className="mt-0.5 break-words text-ink">{formatArea(item.areas)}</dd>
+          <dd className="mt-0.5 break-words text-heading">{formatArea(item.areas)}</dd>
         </div>
         <div>
           <dt className={labelClass}>{t('common.aiTool')}</dt>
-          <dd className="mt-0.5 break-words text-ink">{formatAiTool(item, t)}</dd>
+          <dd className="mt-0.5 break-words text-heading">{formatAiTool(item, t)}</dd>
         </div>
         <div>
           <dt className={labelClass}>{t('common.hoursPerWeek')}</dt>
-          <dd className="mt-0.5 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week, t)}</dd>
+          <dd className="mt-0.5 font-display font-semibold text-heading">{formatHours(item.hours_saved_per_week, t)}</dd>
         </div>
       </dl>
-      <div className="mt-4 border-t border-black/10 pt-3">{select}</div>
+      <div className="mt-4 border-t border-line pt-3">{select}</div>
       <CommentThread {...thread} className="mt-4" />
     </li>
   )

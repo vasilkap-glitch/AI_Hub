@@ -12,7 +12,7 @@ export default function ManagerRoute() {
   // Wait for it, so a manager is not sent away while it is still loading.
   if (loading || (session && !profile)) {
     return (
-      <p role="status" aria-live="polite" className="text-muted">
+      <p role="status" aria-live="polite" className="text-body">
         {t('access.checking')}
       </p>
     )

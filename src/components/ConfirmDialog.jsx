@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useT } from '../i18n'
 import { ErrorMessage, secondaryButtonClass } from './FormField'
+import { TrashIcon } from './icons'
 
 // Simple "are you sure?" dialog. Escape or Cancel closes it.
 export default function ConfirmDialog({ title, children, confirmLabel, busy, error, onConfirm, onCancel }) {
@@ -17,17 +18,17 @@ export default function ConfirmDialog({ title, children, confirmLabel, busy, err
   }, [busy, onCancel])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-page/80 px-4">
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
-        className="w-full max-w-md rounded-2xl border-t-4 border-danger bg-white p-5 shadow-xl sm:p-6"
+        className="w-full max-w-md card border-t-3 border-t-brand p-5 shadow-2xl sm:p-6"
       >
-        <h2 id="confirm-title" className="font-display text-xl font-bold text-ink">
+        <h2 id="confirm-title" className="font-display text-xl font-bold text-heading">
           {title}
         </h2>
-        <div className="mt-2 text-sm text-muted">{children}</div>
+        <div className="mt-2 text-sm text-body">{children}</div>
         {error && (
           <div className="mt-3">
             <ErrorMessage>{error}</ErrorMessage>
@@ -41,8 +42,9 @@ export default function ConfirmDialog({ title, children, confirmLabel, busy, err
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="inline-flex items-center justify-center rounded-lg bg-danger px-4 py-2.5 font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn btn-delete"
           >
+            <TrashIcon className="h-4 w-4" />
             {busy ? t('confirm.deleting') : confirmLabel}
           </button>
         </div>

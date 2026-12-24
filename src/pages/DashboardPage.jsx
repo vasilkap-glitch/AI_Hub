@@ -42,14 +42,14 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold text-ink">{t('nav.dashboard')}</h1>
-        <p className="mt-1 text-muted">{t('dashboard.subtitle')}</p>
+        <h1 className="font-display text-3xl font-bold text-heading">{t('nav.dashboard')}</h1>
+        <p className="mt-1 text-body">{t('dashboard.subtitle')}</p>
       </div>
 
       {loadError ? (
         <div className="space-y-3">
           <ErrorMessage>{loadError}</ErrorMessage>
-          <button type="button" onClick={loadData} className="text-sm font-semibold text-gold-text underline">
+          <button type="button" onClick={loadData} className="link text-sm">
             {t('common.tryAgain')}
           </button>
         </div>

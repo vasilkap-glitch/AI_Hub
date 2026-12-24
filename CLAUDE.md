@@ -29,7 +29,7 @@ Academy, Dec 7, 2026).
 │   ├── App.jsx             # routes
 │   ├── config.js           # GitHub URL
 │   ├── i18n/               # en.js (all texts), mk.js (Macedonian, still empty), index.jsx (LanguageProvider, useT)
-│   ├── index.css           # Tailwind + brand tokens (@theme) + radar animation
+│   ├── index.css           # all design tokens (@theme), card / button / field classes, radar animation
 │   ├── lib/supabase.js     # the single Supabase client
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile; hasRole (role ranks)
 │   ├── lib/statuses.js     # the seven statuses, flow order, manager transitions, isContentLocked,
@@ -40,7 +40,7 @@ Academy, Dec 7, 2026).
 │   ├── lib/dashboard.js    # pure functions behind the dashboard cards
 │   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute,
 │   │                       # ManagerRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
-│   │                       # CommentThread, ManagerComment, PasswordInput, AreaSelect, ...
+│   │                       # CommentThread, ManagerComment, PasswordInput, AreaSelect, icons (inline SVG), ...
 │   ├── components/dashboard/  # one component per dashboard card
 │   └── pages/              # LoginPage, SignupPage, MyUseCasesPage, ReviewPage, DashboardPage
 ├── scripts/
@@ -128,7 +128,8 @@ Where an older decision below disagrees, this section is the one that is valid.
 
 ### My use cases (`/my-use-cases`, built on feature/use-case-form)
 - Lists only the logged-in user's own use cases: the query filters `.eq('user_id', user.id)`, because RLS lets a manager read every row. Newest first (`created_at desc`).
-- Shows Title, AI tool (as "Other: <name>" when the tool is Other), Hours saved per week, Status and the manager comment (only if there is one). Clear empty-state message when the list is empty.
+- Shows Title, AI tool (as "Other: <name>" when the tool is Other), Hours saved per week, Status and the manager comment (only if there is one). When the list is empty, the empty-state text points to the button at the top right.
+- Exactly one create button, "+ New use case", at the top right, always visible. It is disabled while a form is open, so a click cannot discard typed text.
 - A short preview of Problem sits under each title (no extra column): in the table one line in small muted text, cut with an ellipsis (`truncate`); on cards at most two lines (`line-clamp-2`). No hover tooltip. The table is `table-fixed`, so a long problem text never widens it or causes horizontal scrolling.
 - `ProblemPreview` component: a small "Show more" button under the preview expands the full Problem text in the same row or card (line breaks kept with `whitespace-pre-line`, very long words wrap with `wrap-anywhere`); it then says "Show less". The button appears only when the preview is really cut off; this is re-measured with a `ResizeObserver` and on window resize. The button has `aria-expanded` and `aria-controls` and works with the keyboard (Tab, Enter / Space).
 - One form for new and edit: Title (required, max 200), Problem it solves (required, textarea), AI tool (dropdown of the five allowed values; when "Other" is chosen a required "Which tool?" text field appears right below it, trimmed, max 50; any other tool saves `ai_tool_other` = null), Area (`AreaSelect`: areas grouped by department, pre-selected with the user's own area), Hours saved per week (number, 0 to 168).
@@ -176,7 +177,7 @@ Where an older decision below disagrees, this section is the one that is valid.
 - `DashboardPage` loads `use_cases` (`status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)`) and the departments (`loadDepartments`) once; every card is computed in the browser by the pure functions in `src/lib/dashboard.js`. Loading, error (`friendlyError` + "Try again") and empty ("No use cases yet") are handled. No database change.
 - Total hours saved per week: the sum of `hours_saved_per_week` for status In use only, as one big number.
 - Use cases per status: the count for each of the seven `STATUSES`, with `StatusBadge` and a bar; a status with no records shows 0.
-- Hours per week by department: every department (also with 0 h; the department of a use case comes from its area) in grid rows with two columns, "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
+- Hours per week by department: a real table with every department (also with 0 h; the department of a use case comes from its area), a bar (gray = all statuses, red = the part in use), and the columns "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
 - Most used AI tools: the count per `ai_tool` (all statuses; "Other" is one group), most used first, ties in `AI_TOOLS` order; a tool with no records shows 0.
 
 ## Local commands
@@ -232,12 +233,16 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 
 ### Design (Trans·Ability "AI radar" brand, no Würth branding)
 - Interface language: English.
-- Colors (tokens in `src/index.css`): `ink` #111111, `gold` #D4AF37, `paper` #F7F6F2. Use `gold-text` (#7A5C00) for gold-toned text on light backgrounds; plain `gold` there is decoration only (borders, bars, badges on ink).
+- Dark look. All colors are tokens in `src/index.css` (`@theme`); never write a color in a component. Surfaces: `page` #131215 (with two soft corner glows), `card` #1A191D, `header` #1E1D20, `thead` #24222A, `field` #121114. Borders: `line` #3A363A, `field-line` #4A484B.
+- Text: `heading` #FFFFFF for headings and values (every h1, h2, h3 and card title sets it explicitly), `body` #DEDEDE for supporting text. `bar` #959595 only for borders, bars and small decorations, never for text.
+- Brand red `brand` #CC0000 (`brand-bright` #E01010, `brand-deep` #B00000) is **never a text color**: only buttons, the active menu tab, lines, glows and bars. Red-toned text uses `accent` #FF8A8A, which is also the focus ring.
+- Shared classes in `src/index.css`: `card` (red glow), `card-gray`, `table-card`, `glass-card` (login and sign-up), `manager-comment`, `field`, `link`, `btn` with `btn-primary`, `btn-secondary`, `btn-delete-outline`, `btn-delete`, `btn-sm`. Buttons and inputs use the constants in `FormField.jsx`.
+- `StatusBadge` always shows an icon and the text: In use green with a check, Rejected red with a warning sign, every other status gray with a clock. Icons are inline SVG in `src/components/icons.jsx`, no icon package.
 - Fonts: Space Grotesk (`font-display`) for headings and big numbers, Inter (`font-sans`) for everything else.
-- Logo `public/transability_icon.svg`; the name TRANS·ABILITY is HTML text. Motto: "From scattered to clear."
-- Login and sign-up use `AuthLayout` (dark gradient, radar rings with slow sweep, brand first). The radar respects `prefers-reduced-motion`.
+- Logo `public/transability_icon.svg` (red on dark); the name TRANS·ABILITY is HTML text. Motto: "From scattered to clear."
+- Login and sign-up use `AuthLayout` (red glow at the top, brand first, the thin radar behind the glass card). With `prefers-reduced-motion` there is no animation or transition anywhere.
 - Every password field uses `PasswordInput` (`src/components/PasswordInput.jsx`): hidden by default, an eye button inside the field shows / hides the text. The button is `type="button"` (never submits), has `aria-label` "Show password" / "Hide password", is reachable with Tab and is a 44px-wide tap target; the input has right padding so the button never covers the typed text. Right before submit the field switches back to `type="password"` so browser password managers keep working. It passes `readOnly` / `onFocus` through, so the login page still is not pre-filled on load.
-- Inner pages use `AppLayout`: flat `paper` background, a dark header with the logo that stays at the top while scrolling (`sticky top-0 z-40`), white cards and tables with gold accents, and a dark footer that stays at the bottom (`Footer` with `variant="dark"` and `sticky bottom-0 z-40`). No radar animation on inner pages.
+- Inner pages use `AppLayout`: a dark header with the logo that stays at the top while scrolling (`sticky top-0 z-40`, red bottom line), dark cards and tables, and a dark footer at the end of the page (not sticky). No radar animation on inner pages.
 - Footer on every page: on the left "© <current year> Trans·Ability™" (year computed automatically; the sign is TM, U+2122, not the registered sign, because registration is not confirmed), and next to it the GitHub repository link. The link is on the left on purpose: the "Powered by Netlify" badge (free plan, bottom right) would cover it on the right. The motto appears only on login and sign-up, never in the footer.
 - All text must meet WCAG AA contrast (4.5:1 for normal text). Check new color pairs before using them.
 

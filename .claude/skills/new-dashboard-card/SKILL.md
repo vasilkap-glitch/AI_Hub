@@ -25,7 +25,7 @@ import { useT } from '../../i18n'
 export default function MyCard({ useCases, loading }) {
   const { t } = useT()
   // ...
-  <h2 id="card-my-card" className="font-display text-lg font-bold text-ink">
+  <h2 id="card-my-card" className="font-display text-lg font-bold text-heading">
     {t('dashboard.myCardTitle')}
   </h2>
 ```
@@ -42,22 +42,22 @@ export default function MyCard({ useCases, loading }) {
 - Every group appears even with no records, showing 0: build the groups from `STATUSES`, `AI_TOOLS` or the departments list, not from the data.
 
 ## 4. Look
-- Card: `rounded-2xl border-t-4 border-gold bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5`, the same as the Review cards.
-- Title: `font-display text-lg font-bold text-ink`. Subtitle: `text-sm text-muted`. Labels: `text-xs font-semibold uppercase tracking-wider text-gold-text`.
-- Big number: `font-display text-4xl font-bold text-ink`.
+- Card: `card p-4 sm:p-5` (red glow) or `card-gray p-4 sm:p-5` (gray glow). The classes and all colors are in `src/index.css`.
+- Title: `font-display text-lg font-bold text-heading`. Subtitle: `text-sm text-body`. Labels: `text-xs font-semibold uppercase tracking-wider text-body`.
+- Big number: `font-display text-4xl font-bold text-heading`.
 - Bars are plain `div`s, no chart library:
-  - Track `h-2 rounded-full bg-paper`, fill `h-full rounded-full bg-gold` with `style={{ width: pct + '%' }}`.
-  - The value is always written as text next to the bar in `text-ink`. The bar is decoration only (gold on white is 2.1:1).
+  - Track `h-2 rounded-full bg-white/10`, fill `h-full rounded-full bg-bar` (gray; `bg-brand-bright` only for In use) with `style={{ width: pct + '%' }}`.
+  - The value is always written as text next to the bar in `text-heading`. The bar is decoration only.
 - Show statuses with `<StatusBadge status=... />`.
-- WCAG AA: text only in `ink`, `muted` or `gold-text` on white or `paper`. Check any new color pair before using it.
+- WCAG AA: text only in `heading`, `body` or `accent`. Red (`brand`) and `bar` are never text colors. Check any new color pair before using it.
 - Must work at 1366, 768 and 375 px with no horizontal scrolling:
   - Labels use `min-w-0 break-words`.
-  - Bar rows use `grid grid-cols-[minmax(0,8rem)_1fr_auto] gap-2` (`9.5rem` when the label is a `StatusBadge`).
+  - Bar rows use `grid grid-cols-[minmax(0,8rem)_1fr_auto] gap-2` (`10rem` when the label is a `StatusBadge`).
 
 ## 5. States every card handles
-- Loading: `<p className="text-muted">{t('common.loading')}</p>`, while the page is still loading.
+- Loading: `<p className="text-body">{t('common.loading')}</p>`, while the page is still loading.
 - Error: the page shows `friendlyError(error, t('action.loadDashboard'), t)` in `ErrorMessage`, with a "Try again" button (`t('common.tryAgain')`, the same pattern as ReviewPage).
-- Empty: when the list has no records, the card says "No use cases yet" (`t('common.noUseCases')`) in `text-muted`, never a blank box or NaN.
+- Empty: when the list has no records, the card says "No use cases yet" (`t('common.noUseCases')`) in `text-body`, never a blank box or NaN.
 
 ## 6. Finishing a card
 1. Run `npm.cmd run build`. It must end with `built`; fix every error.
