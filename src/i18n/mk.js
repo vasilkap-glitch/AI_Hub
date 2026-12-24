@@ -94,6 +94,8 @@ export default {
 
   // Reset password
   'reset.title': '',
+  'reset.continueHint': '',
+  'reset.continue': '',
   'reset.newPassword': '',
   'reset.repeatPassword': '',
   'reset.save': '',

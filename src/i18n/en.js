@@ -96,6 +96,8 @@ export default {
 
   // Reset password
   'reset.title': 'Reset password',
+  'reset.continueHint': 'Click Continue to set a new password.',
+  'reset.continue': 'Continue',
   'reset.newPassword': 'New password',
   'reset.repeatPassword': 'Repeat new password',
   'reset.save': 'Save new password',

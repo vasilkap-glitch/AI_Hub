@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useT } from '../i18n'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
@@ -12,11 +12,15 @@ import PasswordInput from '../components/PasswordInput'
 // The same rule as on the sign-up page.
 const MIN_LENGTH = 6
 
-// Opened from the link in the email. The form is shown only while the user is in recovery (see lib/auth.jsx);
-// a normal login, no login, or an expired link gets "Request a new link" instead.
+// Opened from the link in the email: /reset-password?token_hash=...&type=recovery. The token works only once and
+// mail scanners open links on their own, so it is used only when the user clicks "Continue", never on load.
+// The form is shown only while the user is in recovery (see lib/auth.jsx); a normal login, no login, or an
+// expired link gets "Request a new link" instead.
 export default function ResetPasswordPage() {
   const { t } = useT()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const tokenHash = searchParams.get('type') === 'recovery' ? searchParams.get('token_hash') : null
   const { recovery, loading } = useAuth()
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -24,6 +28,23 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false)
   const [changed, setChanged] = useState(false)
   const [linkExpired, setLinkExpired] = useState(false)
+  const checking = useRef(false) // a double click must not use the token twice
+
+  // Uses the token from the link. On success Supabase sends PASSWORD_RECOVERY, so lib/auth.jsx starts the recovery.
+  async function handleContinue() {
+    if (checking.current) return
+    checking.current = true
+    setError('')
+    setBusy(true)
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
+    checking.current = false
+    setBusy(false)
+    if (!error) return navigate('/reset-password', { replace: true })
+    // The token was not checked in these two cases, so the user can click again.
+    if (error.name === 'AuthRetryableFetchError') return setError(t('error.offline'))
+    if (error.status === 429) return setError(t('forgot.tooMany'))
+    setLinkExpired(true)
+  }
 
   // Ends the session from the link and opens the log in page. Without a connection the page stays open.
   async function leave(passwordChanged) {
@@ -76,6 +97,19 @@ export default function ResetPasswordPage() {
               className={`${primaryButtonClass} w-full`}
             >
               {t('common.backToLogin')}
+            </button>
+          </div>
+        ) : tokenHash && !linkExpired ? (
+          <div className="mt-4 space-y-3">
+            <p className="text-sm text-body">{t('reset.continueHint')}</p>
+            <ErrorMessage>{error}</ErrorMessage>
+            <button
+              type="button"
+              onClick={handleContinue}
+              disabled={busy}
+              className={`${primaryButtonClass} w-full`}
+            >
+              {busy ? t('common.loading') : t('reset.continue')}
             </button>
           </div>
         ) : recovery && !linkExpired ? (
