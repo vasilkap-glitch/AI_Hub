@@ -332,19 +332,28 @@ $$;
 --     reach every row; this trigger decides what they may change, and
 --     answers with a clear error instead of a silent "0 rows".
 --
---       content columns           only the author
+--       id, user_id, created_at   never
+--       content columns           only the author, and only while the
+--                                 status is Idea; after that everything
+--                                 new goes through comments. A reviewer
+--                                 or admin unlocks the content by
+--                                 setting the status back to Idea.
 --       status, reviewer/admin    any value, any department
 --       status, manager           only in the departments they are
 --                                 responsible for, and only:
 --                                   Idea             -> Manager approved
 --                                   Idea             -> Rejected
 --                                   Manager approved -> Rejected
---       manager_comment           manager in their departments;
+--                                 and never when the author is a manager
+--                                 (their own ideas included): that is
+--                                 for reviewer and admin
+--       manager_comment           manager in their departments, not when
+--                                 the author is a manager;
 --                                 reviewer/admin everywhere
 --       employee                  never status or manager_comment
 --
 --     One update may not change the content together with status or
---     manager_comment. A manager or higher who is also the author changes
+--     manager_comment. A reviewer or admin who is also the author changes
 --     the content and the status in two separate updates.
 create or replace function public.protect_use_case_fields()
 returns trigger
@@ -355,6 +364,7 @@ declare
   v_content_changed boolean;
   v_status_changed  boolean;
   v_comment_changed boolean;
+  v_author_role     text;
 begin
   if current_user not in ('authenticated', 'anon') then
     return new;
@@ -369,8 +379,8 @@ begin
   end if;
 
   -- UPDATE
-  if new.user_id <> old.user_id or new.created_at <> old.created_at then
-    raise exception 'user_id and created_at cannot be changed'
+  if new.id <> old.id or new.user_id <> old.user_id or new.created_at <> old.created_at then
+    raise exception 'id, user_id and created_at cannot be changed'
       using errcode = '42501';
   end if;
 
@@ -383,6 +393,11 @@ begin
 
   if v_content_changed and old.user_id is distinct from auth.uid() then
     raise exception 'Only the author can change the content of a use case'
+      using errcode = '42501';
+  end if;
+
+  if v_content_changed and old.status <> 'Idea' then
+    raise exception 'The content is locked because the status is %. Add new information as a comment', old.status
       using errcode = '42501';
   end if;
 
@@ -406,6 +421,17 @@ begin
   end if;
 
   -- Only role manager is left.
+  -- The author's profile is read with the rights of the manager. If a
+  -- policy ever hides it, the role is NULL and the change is refused.
+  select p.role into v_author_role
+  from public.profiles p
+  where p.id = old.user_id;
+
+  if v_author_role is null or v_author_role = 'manager' then
+    raise exception 'Only a reviewer or admin can change status or manager_comment when the author is a manager'
+      using errcode = '42501';
+  end if;
+
   if not public.manages_area(old.area_id) then
     raise exception 'A manager can change status or manager_comment only in their own departments'
       using errcode = '42501';
