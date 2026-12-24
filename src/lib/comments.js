@@ -17,18 +17,19 @@ export function isByManager(comment) {
 }
 
 // Separates the thread from the old versions of the manager comment (only comments written by a
-// manager or higher count as such). The input is oldest first; previousVersions are newest first.
+// manager or higher count as such). Both lists are newest first, by the time the comment was created.
 export function splitComments(comments = []) {
   const isPrevious = (c) => isByManager(c) && c.body.startsWith(PREVIOUS_PREFIX)
+  // reverse() first: comments with the same time stay newest first too (the sort keeps their order).
+  const newestFirst = [...comments].reverse().sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
   return {
-    thread: comments.filter((c) => !isPrevious(c)),
-    previousVersions: comments
+    thread: newestFirst.filter((c) => !isPrevious(c)),
+    previousVersions: newestFirst
       .filter(isPrevious)
       .map((c) => {
         const [, date = '', text = c.body] = c.body.match(PREVIOUS_PATTERN) ?? []
         return { id: c.id, date, text }
-      })
-      .reverse(),
+      }),
   }
 }
 

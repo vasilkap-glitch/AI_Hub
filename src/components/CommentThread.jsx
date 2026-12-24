@@ -9,7 +9,7 @@ import ManagerComment from './ManagerComment'
 const NEWEST_COUNT = 10
 
 // The comments under one use case: the manager comment on top (read-only), then the thread from
-// oldest to newest, then "Add comment". That button is replaced by the comment field with Save and Cancel.
+// newest to oldest, then "Add comment". That button is replaced by the comment field with Save and Cancel.
 //
 // onSave(item, text) saves and returns '' when everything was saved, otherwise the error to show.
 // The field closes only after ''; after an error the typed text stays.
@@ -84,7 +84,7 @@ export default function CommentThread({
   )
 }
 
-// The comments from oldest to newest: the newest 10, and a button that opens the earlier ones.
+// The comments from newest to oldest: the newest 10, and a button below them that opens the earlier ones.
 // Old versions of the manager comment are left out; ManagerComment shows them.
 export function CommentList({ comments }) {
   const { t } = useT()
@@ -93,16 +93,25 @@ export function CommentList({ comments }) {
 
   const { thread } = splitComments(comments)
   const hiddenCount = showAll ? 0 : Math.max(0, thread.length - NEWEST_COUNT)
-  const visible = thread.slice(hiddenCount)
+  const visible = thread.slice(0, thread.length - hiddenCount)
 
   function showEarlier() {
     setShowAll(true)
     // The button disappears, so move keyboard focus to the list instead of losing it.
-    listRef.current?.focus()
+    // preventScroll: the earlier comments open right where the button was.
+    listRef.current?.focus({ preventScroll: true })
   }
 
   return (
     <>
+      {visible.length > 0 && (
+        <ul ref={listRef} tabIndex={-1} aria-label={t('common.comments')} className="space-y-2">
+          {visible.map((comment) => (
+            <Comment key={comment.id} comment={comment} />
+          ))}
+        </ul>
+      )}
+
       {hiddenCount > 0 && (
         <button
           type="button"
@@ -111,14 +120,6 @@ export function CommentList({ comments }) {
         >
           {t('comments.showEarlier', { count: hiddenCount })}
         </button>
-      )}
-
-      {visible.length > 0 && (
-        <ul ref={listRef} tabIndex={-1} aria-label={t('common.comments')} className="space-y-2">
-          {visible.map((comment) => (
-            <Comment key={comment.id} comment={comment} />
-          ))}
-        </ul>
       )}
     </>
   )
