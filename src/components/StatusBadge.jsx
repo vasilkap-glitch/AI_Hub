@@ -1,3 +1,6 @@
+import { useT } from '../i18n'
+import { statusLabel } from '../lib/statuses'
+
 // Coloured pill for a use case status. All pairs meet WCAG AA (4.5:1).
 const styles = {
   Idea: 'bg-paper text-ink ring-1 ring-black/15',
@@ -10,13 +13,14 @@ const styles = {
 }
 
 export default function StatusBadge({ status }) {
+  const { t } = useT()
   return (
     <span
       className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
         styles[status] ?? styles.Idea
       }`}
     >
-      {status}
+      {statusLabel(status, t)}
     </span>
   )
 }

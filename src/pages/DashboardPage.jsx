@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 import { loadDepartments } from '../lib/areas'
 import { friendlyError } from '../lib/useCases'
@@ -11,6 +12,7 @@ import ToolsCard from '../components/dashboard/ToolsCard'
 // "Dashboard": for managers and higher (ManagerRoute). The data is loaded once and every card is computed
 // in the browser from that list. The real protection is the database policy use_cases_select_manager.
 export default function DashboardPage() {
+  const { t } = useT()
   const [useCases, setUseCases] = useState([])
   const [departments, setDepartments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -25,13 +27,13 @@ export default function DashboardPage() {
     ])
     const error = cases.error || depts.error
     if (error) {
-      setLoadError(friendlyError(error, 'load the dashboard'))
+      setLoadError(friendlyError(error, t('action.loadDashboard'), t))
     } else {
       setUseCases(cases.data)
       setDepartments(depts.data)
     }
     setLoading(false)
-  }, [])
+  }, [t])
 
   useEffect(() => {
     loadData()
@@ -40,15 +42,15 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold text-ink">Dashboard</h1>
-        <p className="mt-1 text-muted">How much time AI saves across the company.</p>
+        <h1 className="font-display text-3xl font-bold text-ink">{t('nav.dashboard')}</h1>
+        <p className="mt-1 text-muted">{t('dashboard.subtitle')}</p>
       </div>
 
       {loadError ? (
         <div className="space-y-3">
           <ErrorMessage>{loadError}</ErrorMessage>
           <button type="button" onClick={loadData} className="text-sm font-semibold text-gold-text underline">
-            Try again
+            {t('common.tryAgain')}
           </button>
         </div>
       ) : (

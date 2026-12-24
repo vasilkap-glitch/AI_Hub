@@ -31,8 +31,8 @@ export function countByStatus(useCases) {
 
 // Card 3: hours per department (the department of the use case's area), every department from the departments table (0 when none).
 // inUse = only status "In use" (adds up to totalHoursInUse); all = every status.
-// A use case whose department is missing from the list goes to one extra row, so no hours are lost.
-export function hoursByDepartment(useCases, departments) {
+// A use case whose department is missing from the list goes to one extra row (named unknownLabel), so no hours are lost.
+export function hoursByDepartment(useCases, departments, unknownLabel) {
   const rows = departments.map((d) => ({ id: d.id, label: d.name_en, inUse: 0, all: 0 }))
   const byId = new Map(rows.map((row) => [row.id, row]))
   let unknown = null
@@ -40,7 +40,7 @@ export function hoursByDepartment(useCases, departments) {
   for (const u of useCases) {
     let row = byId.get(u.areas?.department_id)
     if (!row) {
-      unknown ??= { id: null, label: 'Unknown department', inUse: 0, all: 0 }
+      unknown ??= { id: null, label: unknownLabel, inUse: 0, all: 0 }
       row = unknown
     }
     const hours = toHours(u.hours_saved_per_week)

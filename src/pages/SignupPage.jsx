@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 import { loadDepartments } from '../lib/areas'
 import AreaSelect from '../components/AreaSelect'
@@ -8,6 +9,7 @@ import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../comp
 import PasswordInput from '../components/PasswordInput'
 
 export default function SignupPage() {
+  const { t } = useT()
   const navigate = useNavigate()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -37,9 +39,9 @@ export default function SignupPage() {
     setError('')
     setInfo('')
 
-    if (!fullName.trim()) return setError('Please enter your full name.')
-    if (!areaId) return setError('Please choose your area.')
-    if (password.length < 6) return setError('The password must have at least 6 characters.')
+    if (!fullName.trim()) return setError(t('signup.nameMissing'))
+    if (!areaId) return setError(t('signup.areaMissing'))
+    if (password.length < 6) return setError(t('signup.passwordShort'))
 
     setBusy(true)
     const { data, error } = await supabase.auth.signUp({
@@ -53,16 +55,16 @@ export default function SignupPage() {
     if (data.session) {
       navigate('/my-use-cases', { replace: true })
     } else {
-      setInfo('Account created. Check your email to confirm it, then log in.')
+      setInfo(t('signup.created'))
     }
   }
 
   return (
     <AuthLayout>
       <div className="rounded-2xl bg-white p-5 text-ink shadow-2xl ring-1 ring-gold/30 sm:p-6">
-        <h1 className="font-display text-2xl font-bold">Create an account</h1>
+        <h1 className="font-display text-2xl font-bold">{t('signup.title')}</h1>
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          <FormField label="Full name" htmlFor="full_name">
+          <FormField label={t('signup.fullName')} htmlFor="full_name">
             <input
               id="full_name"
               type="text"
@@ -73,7 +75,7 @@ export default function SignupPage() {
               className={inputClass}
             />
           </FormField>
-          <FormField label="Email" htmlFor="email">
+          <FormField label={t('common.email')} htmlFor="email">
             <input
               id="email"
               type="email"
@@ -84,7 +86,7 @@ export default function SignupPage() {
               className={inputClass}
             />
           </FormField>
-          <FormField label="Password" htmlFor="password" hint="At least 6 characters.">
+          <FormField label={t('common.password')} htmlFor="password" hint={t('signup.passwordHint')}>
             <PasswordInput
               id="password"
               autoComplete="new-password"
@@ -94,17 +96,17 @@ export default function SignupPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </FormField>
-          <FormField label="Area of work" htmlFor="area">
+          <FormField label={t('signup.area')} htmlFor="area">
             <AreaSelect
               id="area"
               required
               departments={departments}
               placeholder={
                 areaStatus === 'loading'
-                  ? 'Loading areas…'
+                  ? t('common.loadingAreas')
                   : areaStatus === 'error'
-                    ? 'Could not load areas'
-                    : 'Choose your area'
+                    ? t('signup.areasFailed')
+                    : t('signup.chooseArea')
               }
               value={areaId}
               onChange={(e) => setAreaId(e.target.value)}
@@ -113,7 +115,7 @@ export default function SignupPage() {
             />
           </FormField>
           <ErrorMessage>
-            {error || (areaStatus === 'error' ? 'Areas could not be loaded. Refresh the page.' : '')}
+            {error || (areaStatus === 'error' ? t('signup.areasFailedHelp') : '')}
           </ErrorMessage>
           {info && (
             <p role="status" className="rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-sm text-ink">
@@ -121,13 +123,13 @@ export default function SignupPage() {
             </p>
           )}
           <button type="submit" disabled={busy || areaStatus !== 'ready'} className={primaryButtonClass}>
-            {busy ? 'Creating account…' : 'Sign up'}
+            {busy ? t('signup.busy') : t('common.signUp')}
           </button>
         </form>
         <p className="mt-3 text-sm text-muted">
-          Already have an account?{' '}
+          {t('signup.haveAccount')}{' '}
           <Link to="/login" className="font-semibold text-gold-text underline underline-offset-4 hover:text-ink">
-            Log in
+            {t('common.logIn')}
           </Link>
         </p>
       </div>

@@ -1,16 +1,23 @@
 // Shared values and helpers for use cases.
 // The allowed values must match the CHECK constraints in supabase/migrations.
-// The statuses are in statuses.js.
+// The statuses are in statuses.js. Functions that return text for the user take t from useT().
 
 export const AI_TOOLS = ['ChatGPT', 'Claude', 'Copilot', 'Gemini', 'Other']
 
 // Max length of the tool name typed when ai_tool = 'Other' (also checked in the database).
 export const MAX_OTHER_TOOL_LENGTH = 50
 
+// The name shown to the user. Product names are not translated, only "Other" is.
+export function toolLabel(tool, t) {
+  return tool === 'Other' ? t('tool.other') : tool
+}
+
 // "Other: Notion AI" when the user named the tool, otherwise just the tool.
-export function formatAiTool(item) {
-  if (item.ai_tool === 'Other' && item.ai_tool_other) return `Other: ${item.ai_tool_other}`
-  return item.ai_tool
+export function formatAiTool(item, t) {
+  if (item.ai_tool === 'Other' && item.ai_tool_other) {
+    return t('tool.otherNamed', { name: item.ai_tool_other })
+  }
+  return toolLabel(item.ai_tool, t)
 }
 
 // Upper limit used by the form: a week has 168 hours.
@@ -35,31 +42,32 @@ export function formatDateTime(value) {
   return value ? dateTimeFormat.format(new Date(value)) : ''
 }
 
-export function formatHours(value) {
+export function formatHours(value, t) {
   const n = Number(value)
   if (!Number.isFinite(n)) return '–'
-  return `${n.toLocaleString('en', { maximumFractionDigits: 2 })} h`
+  return t('common.hours', { value: n.toLocaleString('en', { maximumFractionDigits: 2 }) })
 }
 
 // Turns a Supabase / network error into a sentence a user can act on.
-export function friendlyError(error, action = 'complete this action') {
+// action: what failed, one of the "action." texts, e.g. t('action.saveUseCase').
+export function friendlyError(error, action, t) {
   if (!error) return ''
   const message = String(error.message || '')
 
   if (/failed to fetch|networkerror|network request failed/i.test(message)) {
-    return 'Could not reach the server. Check your internet connection and try again.'
+    return t('error.offline')
   }
   if (/jwt|session/i.test(message) || error.status === 401) {
-    return 'Your session has expired. Please log out and log in again.'
+    return t('error.sessionExpired')
   }
   if (error.code === '42501') {
-    return `You are not allowed to ${action}.`
+    return t('error.notAllowed', { action })
   }
   if (error.code === '23514' || error.code === '22003' || error.code === '23502') {
-    return 'Some of the values are not valid. Check the form and try again.'
+    return t('error.invalidValues')
   }
   if (error.code === '23503') {
-    return 'The selected area no longer exists. Pick another one.'
+    return t('error.areaGone')
   }
-  return `Could not ${action}. Please try again. (${message || 'unknown error'})`
+  return t('error.failed', { action, message: message || t('error.unknown') })
 }

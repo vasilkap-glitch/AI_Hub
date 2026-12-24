@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { COMMENT_COLUMNS, formatDateTime, friendlyError } from './useCases'
 
 // When a manager edits the manager comment, the old text is kept as a comment in this format.
+// It is stored in the database and never shown as it is, so it is not translated.
 const PREVIOUS_PREFIX = 'Previous manager comment ('
 const PREVIOUS_PATTERN = /^Previous manager comment \(([^)]*)\): ([\s\S]*)$/
 
@@ -32,8 +33,8 @@ export function splitComments(comments = []) {
 }
 
 // Adds a comment to the thread of a use case. Returns { comment } or { error } (a readable sentence).
-// Only use_case_id and body are sent; the database sets the author, role and time.
-export async function addComment(useCaseId, body) {
+// t: from useT(). Only use_case_id and body are sent; the database sets the author, role and time.
+export async function addComment(useCaseId, body, t) {
   const { data, error } = await supabase
     .from('use_case_comments')
     .insert({ use_case_id: useCaseId, body })
@@ -42,9 +43,9 @@ export async function addComment(useCaseId, body) {
   if (!error) return { comment: data }
   // 23503: the use case was deleted in the meantime; 42501: refused by the database rules.
   if (error.code === '23503' || error.code === '42501') {
-    return { error: 'This use case was not found or you are not allowed to comment on it.' }
+    return { error: t('comments.notAllowed') }
   }
-  return { error: friendlyError(error, 'save this comment') }
+  return { error: friendlyError(error, t('action.saveComment'), t) }
 }
 
 // Returns the list of use cases with the new comment at the end of that use case's thread.

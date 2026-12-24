@@ -10,6 +10,11 @@ export const REJECTED = 'Rejected'
 // All seven allowed values, in the order used by dropdowns, filters and the dashboard.
 export const STATUSES = [...STATUS_FLOW, REJECTED]
 
+// The name shown to the user. The value itself is never translated: it is what the database stores.
+export function statusLabel(status, t) {
+  return t(`status.${status}`)
+}
+
 export const FIRST_STATUS = 'Idea'
 export const IN_USE = 'In use'
 
