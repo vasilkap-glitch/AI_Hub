@@ -29,3 +29,9 @@ export function managerNextStatuses(status) {
 export function isContentLocked(useCase) {
   return useCase.status !== FIRST_STATUS
 }
+
+// An author may delete their own use case only while the status is Idea (reviewer and admin: always, but not in
+// this app yet). The database policy use_cases_delete enforces the same rule.
+export function canAuthorDelete(useCase) {
+  return useCase.status === FIRST_STATUS
+}

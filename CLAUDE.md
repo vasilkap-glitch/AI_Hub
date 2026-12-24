@@ -27,11 +27,12 @@ Academy, Dec 7, 2026).
 ├── src/
 │   ├── main.jsx
 │   ├── App.jsx             # routes
-│   ├── config.js           # GitHub URL, motto, demo manager account
+│   ├── config.js           # GitHub URL and motto
 │   ├── index.css           # Tailwind + brand tokens (@theme) + radar animation
 │   ├── lib/supabase.js     # the single Supabase client
 │   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile; hasRole (role ranks)
-│   ├── lib/statuses.js     # the seven statuses, flow order, manager transitions, isContentLocked
+│   ├── lib/statuses.js     # the seven statuses, flow order, manager transitions, isContentLocked,
+│   │                       # canAuthorDelete
 │   ├── lib/areas.js        # loadDepartments (departments with their areas), formatArea
 │   ├── lib/useCases.js     # AI_TOOLS, formatHours, formatDateTime, friendlyError (readable error messages)
 │   ├── lib/comments.js     # addComment (insert into use_case_comments), appendComment, splitComments
@@ -45,8 +46,8 @@ Academy, Dec 7, 2026).
 │   ├── migrations/         # schema, triggers, RLS policies, departments and areas seed
 │   ├── seed/               # sample_use_cases.sql: fictional sample data for the dashboard;
 │   │                       # backfill_manager_comment_at.sql: one-off dates for old comments
-│   └── tests/              # comments_security.sql, status_rules.sql: run in the SQL Editor, end with
-│                           # rollback, every row must be PASS
+│   └── tests/              # comments_security.sql (40 tests), status_rules.sql (98), delete_rules.sql (104):
+│                           # run in the SQL Editor, end with rollback, every row must be PASS
 └── .claude/
     └── skills/<skill-name>/SKILL.md
 ```
@@ -82,6 +83,11 @@ Where an older decision below disagrees, this section is the one that is valid.
 - **`manager_comment`** follows the same people and departments as the status.
 - **Content lock:** `title`, `problem`, `ai_tool`, `ai_tool_other`, `area_id` and `hours_saved_per_week` can be changed only by the author and only while the status is Idea. After that nobody changes them through the API; new information goes through comments. A reviewer or admin who sets the status back to Idea unlocks the content.
 - Content and status / `manager_comment` cannot change in the same update. `id`, `user_id` and `created_at` never change.
+- **Who deletes a use case** (policy `use_cases_delete`, migration `20261224000002_delete_rule.sql`; before it an author could delete in any status):
+  - the author, whatever their role: only while the status is Idea;
+  - reviewer and admin: any use case, any status, any department (allowed in the database only, there is no screen for it yet);
+  - a manager who is not the author, and an employee on someone else's use case: never.
+  - A delete that is not allowed gives no error, it deletes 0 rows. The comments are deleted together with the use case. Test: `supabase/tests/delete_rules.sql` (104 tests).
 - A comment on every status change is required by the Review page, not by the database.
 - `use_case_comments.author_role` allows all four roles.
 - Reading: `departments` and `areas` by everyone, also signed out. `manager_departments`: own rows; reviewer and admin all rows. `profiles`, `use_cases` and `use_case_comments`: own rows; manager or higher all rows. (Visibility for employees changes in phase 4.)
@@ -123,9 +129,10 @@ Where an older decision below disagrees, this section is the one that is valid.
 - A short preview of Problem sits under each title (no extra column): in the table one line in small muted text, cut with an ellipsis (`truncate`); on cards at most two lines (`line-clamp-2`). No hover tooltip. The table is `table-fixed`, so a long problem text never widens it or causes horizontal scrolling.
 - `ProblemPreview` component: a small "Show more" button under the preview expands the full Problem text in the same row or card (line breaks kept with `whitespace-pre-line`, very long words wrap with `wrap-anywhere`); it then says "Show less". The button appears only when the preview is really cut off; this is re-measured with a `ResizeObserver` and on window resize. The button has `aria-expanded` and `aria-controls` and works with the keyboard (Tab, Enter / Space).
 - One form for new and edit: Title (required, max 200), Problem it solves (required, textarea), AI tool (dropdown of the five allowed values; when "Other" is chosen a required "Which tool?" text field appears right below it, trimmed, max 50; any other tool saves `ai_tool_other` = null), Area (`AreaSelect`: areas grouped by department, pre-selected with the user's own area), Hours saved per week (number, 0 to 168).
-- **Content lock:** "Edit" is shown only while the status is Idea (`isContentLocked`). After that a short note says that editing is closed and new information goes through comments. If the status changes while the form is open, the database refuses the save and the form explains why. "Delete" stays.
+- **Content lock:** "Edit" is shown only while the status is Idea (`isContentLocked`). After that a short note says that editing is closed and new information goes through comments. If the status changes while the form is open, the database refuses the save and the form explains why.
+- **Delete** is shown only while the status is Idea (`canAuthorDelete`); after that the same note says that the use case can no longer be deleted. The request also filters by status Idea; if 0 rows come back the dialog says "This use case can no longer be deleted: it is already past the Idea status." and the list is loaded again.
 - The form never sends `status` or `manager_comment`. New rows get `Idea` from the database default; the `protect_use_case_fields` trigger blocks any attempt to change them.
-- Edit and delete also filter by `user_id`; if 0 rows come back the user sees "not found or not yours". RLS is the real protection.
+- Edit and delete also filter by `user_id`; if an edit gets 0 rows back the user sees "not found or not yours". RLS is the real protection.
 - Delete always asks for confirmation in a dialog first.
 - Errors are shown in plain words through `friendlyError()` in `src/lib/useCases.js`.
 - Wide screens (md, 768px and up): table. Narrow screens: one card per use case. While an existing use case is being edited it is hidden from the list below the form, and its comments are part of the edit form.
@@ -187,7 +194,8 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - Enable Row Level Security on every table. No table without RLS and explicit policies.
 - In the app, check roles only with `hasRole(user, role)` ("at least"), and take statuses only from `src/lib/statuses.js`.
 - Hiding a button is not security. Every permission must be enforced by RLS, a trigger or a database function.
-- An employee may read, create, edit and delete only their own use cases.
+- An employee may read, create, edit and delete only their own use cases; edit and delete only while the status is Idea.
+- Any author may delete their own use case only while the status is Idea. A manager may never delete someone else's. Only reviewer and admin may delete any use case.
 - An employee must never be able to change `status` or `manager_comment`, even on their own rows. Use a trigger or database function; explain the options before writing one.
 - No user may change their own `role`. New profiles always get `employee`. The other roles are set by hand in the Supabase SQL Editor.
 - Managers and higher may read all use cases. On others' rows they may update only `status` and `manager_comment`, within the rules in "Current model".

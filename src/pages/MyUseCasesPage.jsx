@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { COMMENT_COLUMNS, formatAiTool, formatHours, friendlyError } from '../lib/useCases'
 import { formatArea, loadDepartments } from '../lib/areas'
 import { addComment, appendComment } from '../lib/comments'
-import { isContentLocked } from '../lib/statuses'
+import { FIRST_STATUS, canAuthorDelete, isContentLocked } from '../lib/statuses'
 import { ErrorMessage } from '../components/FormField'
 import UseCaseForm from '../components/UseCaseForm'
 import StatusBadge from '../components/StatusBadge'
@@ -15,6 +15,7 @@ import CommentThread from '../components/CommentThread'
 const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, use_case_comments(${COMMENT_COLUMNS})`
 const LOCKED =
   'This use case can no longer be edited, because its status has changed. Press Cancel and add the new information as a comment.'
+const DELETE_CLOSED = 'This use case can no longer be deleted: it is already past the Idea status.'
 const NOT_FOUND = 'This use case was not found or it is not yours. Reload the page and try again.'
 
 // "My use cases": the logged-in user's own use cases, plus the form to add or edit one.
@@ -131,6 +132,7 @@ export default function MyUseCasesPage() {
       .delete()
       .eq('id', toDelete.id)
       .eq('user_id', user.id)
+      .eq('status', FIRST_STATUS)
       .select('id')
     setDeleting(false)
     if (error) {
@@ -138,7 +140,9 @@ export default function MyUseCasesPage() {
       return
     }
     if (data.length === 0) {
-      setDeleteError(NOT_FOUND)
+      // The status was changed after this page was loaded.
+      setDeleteError(DELETE_CLOSED)
+      loadUseCases()
       return
     }
     if (editing && editing !== 'new' && editing.id === toDelete.id) setEditing(null)
@@ -251,17 +255,19 @@ function EmptyState({ onAdd }) {
   )
 }
 
-// Shown instead of "Edit" once the status is not Idea; the database refuses the change either way.
+// Shown instead of "Edit" and "Delete" once the status is not Idea; the database refuses the change either way.
 function LockedNote({ item }) {
   if (!isContentLocked(item)) return null
   return (
     <p className="mb-2 text-xs text-muted">
-      Editing is closed because the status is “{item.status}”. Add new information as a comment.
+      Editing is closed because the status is “{item.status}”. Add new information as a comment. The use case can
+      no longer be deleted.
     </p>
   )
 }
 
 function RowActions({ item, onEdit, onDelete }) {
+  if (isContentLocked(item) && !canAuthorDelete(item)) return null
   return (
     <div className="flex gap-2">
       {!isContentLocked(item) && (
@@ -274,14 +280,16 @@ function RowActions({ item, onEdit, onDelete }) {
           Edit
         </button>
       )}
-      <button
-        type="button"
-        onClick={() => onDelete(item)}
-        aria-label={`Delete “${item.title}”`}
-        className="rounded-md border border-danger/40 bg-white px-3 py-1.5 text-sm font-medium text-danger transition hover:bg-red-50"
-      >
-        Delete
-      </button>
+      {canAuthorDelete(item) && (
+        <button
+          type="button"
+          onClick={() => onDelete(item)}
+          aria-label={`Delete “${item.title}”`}
+          className="rounded-md border border-danger/40 bg-white px-3 py-1.5 text-sm font-medium text-danger transition hover:bg-red-50"
+        >
+          Delete
+        </button>
+      )}
     </div>
   )
 }
@@ -350,7 +358,7 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
                 <dd className="mt-0.5 font-display font-semibold text-ink">{formatHours(item.hours_saved_per_week)}</dd>
               </div>
             </dl>
-            <div className="mt-3">
+            <div className="mt-3 empty:hidden">
               <RowActions item={item} onEdit={onEdit} onDelete={onDelete} />
             </div>
             <div className="mt-4 border-t border-black/10 pt-3">
