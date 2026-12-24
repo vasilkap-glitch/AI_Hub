@@ -1,29 +1,54 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { formatArea, loadDepartments } from '../lib/areas'
+import { hasRole, useAuth } from '../lib/auth'
 import {
   COMMENT_COLUMNS,
   MAX_COMMENT_LENGTH,
-  STATUSES,
   formatAiTool,
   formatHours,
   friendlyError,
 } from '../lib/useCases'
-import { addComment, appendComment, previousVersionBody } from '../lib/comments'
+import { addComment, appendComment, isByManager, previousVersionBody } from '../lib/comments'
+import { STATUSES, managerNextStatuses } from '../lib/statuses'
 import { ErrorMessage, inputClass } from '../components/FormField'
 import StatusBadge from '../components/StatusBadge'
 import ProblemPreview from '../components/ProblemPreview'
 import CommentThread from '../components/CommentThread'
 
-// Author and department names come through the foreign keys use_cases.user_id → profiles
-// and use_cases.department_id → departments.
-const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, department_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, profiles(full_name), departments(name), use_case_comments(${COMMENT_COLUMNS})`
+// The author comes through the foreign key use_cases.user_id → profiles; the area and its
+// department through use_cases.area_id → areas → departments.
+const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, profiles(full_name, role), areas(name_en, department_id, departments(name_en)), use_case_comments(${COMMENT_COLUMNS})`
 
 const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-gold-text'
 
-// "Review": a manager sees every employee's use cases and changes the status and writes comments.
-// Only managers reach this page (ManagerRoute); the database enforces it either way.
+// What the logged-in user may do with one use case. It follows the database trigger
+// protect_use_case_fields, so the page does not offer changes the database would refuse.
+//   canReview: may change the status and the manager comment
+//   statuses:  the statuses that can be chosen now, besides the current one
+//   note:      why there is no status to choose, '' when there is one
+function reviewRights(item, profile, managedDepartments) {
+  if (hasRole(profile, 'reviewer')) {
+    return { canReview: true, statuses: STATUSES.filter((s) => s !== item.status), note: '' }
+  }
+  // Only role manager is left.
+  if (item.profiles?.role !== 'employee') {
+    return { canReview: false, statuses: [], note: 'A reviewer decides, because the author is not an employee.' }
+  }
+  if (!managedDepartments.includes(item.areas?.department_id)) {
+    return { canReview: false, statuses: [], note: 'Not in your departments.' }
+  }
+  const statuses = managerNextStatuses(item.status)
+  return { canReview: true, statuses, note: statuses.length ? '' : 'A reviewer decides the next step.' }
+}
+
+// "Review": a manager or higher sees every use case, changes the status and writes comments.
+// Only managers and higher reach this page (ManagerRoute); the database enforces it either way.
 export default function ReviewPage() {
+  const { profile } = useAuth()
+  const userId = profile?.id
   const [items, setItems] = useState([])
+  const [managedDepartments, setManagedDepartments] = useState([]) // ids; needed only for role manager
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [departments, setDepartments] = useState([])
@@ -33,28 +58,32 @@ export default function ReviewPage() {
 
   const loadUseCases = useCallback(async () => {
     setLoadError('')
-    const { data, error } = await supabase
-      .from('use_cases')
-      .select(COLUMNS)
-      .order('created_at', { ascending: false })
-      .order('created_at', { referencedTable: 'use_case_comments', ascending: true })
-    if (error) setLoadError(friendlyError(error, 'load the use cases'))
-    else setItems(data)
+    const [cases, managed] = await Promise.all([
+      supabase
+        .from('use_cases')
+        .select(COLUMNS)
+        .order('created_at', { ascending: false })
+        .order('created_at', { referencedTable: 'use_case_comments', ascending: true }),
+      supabase.from('manager_departments').select('department_id').eq('manager_id', userId),
+    ])
+    const error = cases.error || managed.error
+    if (error) {
+      setLoadError(friendlyError(error, 'load the use cases'))
+    } else {
+      setManagedDepartments(managed.data.map((row) => row.department_id))
+      setItems(cases.data)
+    }
     setLoading(false)
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     loadUseCases()
   }, [loadUseCases])
 
   useEffect(() => {
-    supabase
-      .from('departments')
-      .select('id, name')
-      .order('name')
-      .then(({ data, error }) => {
-        if (!error) setDepartments(data)
-      })
+    loadDepartments().then(({ data, error }) => {
+      if (!error) setDepartments(data)
+    })
   }, [])
 
   // After a save, update only that row in the loaded list.
@@ -71,7 +100,7 @@ export default function ReviewPage() {
       // A row with a comment that failed to save stays visible, so the typed text is not lost.
       item.hasUnsavedComment ||
       ((!statusFilter || item.status === statusFilter) &&
-        (!departmentFilter || item.department_id === departmentFilter)),
+        (!departmentFilter || item.areas?.department_id === departmentFilter)),
   )
 
   function clearFilters() {
@@ -83,7 +112,7 @@ export default function ReviewPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-3xl font-bold text-ink">Review</h1>
-        <p className="mt-1 text-muted">Every employee's AI use cases. Change the status and leave a comment.</p>
+        <p className="mt-1 text-muted">Every employee's AI use cases. Change the status where you are responsible, and leave a comment.</p>
       </div>
 
       <section
@@ -121,7 +150,7 @@ export default function ReviewPage() {
             <option value="">All</option>
             {departments.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.name}
+                {d.name_en}
               </option>
             ))}
           </select>
@@ -156,7 +185,12 @@ export default function ReviewPage() {
           </button>
         </EmptyState>
       ) : (
-        <ReviewList items={filtered} onSaved={handleSaved} onCommentAdded={handleCommentAdded} />
+        <ReviewList
+          items={filtered}
+          rightsFor={(item) => reviewRights(item, profile, managedDepartments)}
+          onSaved={handleSaved}
+          onCommentAdded={handleCommentAdded}
+        />
       )}
     </div>
   )
@@ -174,10 +208,6 @@ function EmptyState({ title, text, children }) {
 
 function authorName(item) {
   return item.profiles?.full_name || 'Unknown author'
-}
-
-function departmentName(item) {
-  return item.departments?.name || '–'
 }
 
 // Changes one use case. It sends ONLY status and manager_comment; the database trigger blocks
@@ -203,7 +233,8 @@ async function updateUseCase(item, changes) {
 
 // The state shared by the status dropdown and the comment field of one use case.
 // The chosen status is only a draft until Save in the comment field stores it with the comment.
-function useReview(item, onSaved, onCommentAdded) {
+// rights: see reviewRights.
+function useReview(item, rights, onSaved, onCommentAdded) {
   const [statusDraft, setStatusDraft] = useState(null)
   const [saving, setSaving] = useState(false)
 
@@ -212,9 +243,9 @@ function useReview(item, onSaved, onCommentAdded) {
   }
 
   async function saveAll(text) {
-    // The first comment of a manager becomes manager_comment, in one update with the status:
-    // both are saved or none.
-    if (item.manager_comment === null) {
+    // The first comment of someone who may review becomes manager_comment, in one update with the
+    // status: both are saved or none. Without that right the comment goes to the thread.
+    if (item.manager_comment === null && rights.canReview) {
       const { saved, error } = await updateUseCase(item, {
         manager_comment: text,
         ...(statusDraft && { status: statusDraft }),
@@ -255,7 +286,7 @@ function useReview(item, onSaved, onCommentAdded) {
 
     const oldText = previousVersionBody(item.manager_comment_at, item.manager_comment)
     // Already there when an earlier Save kept the old text but could not save the new one.
-    const alreadyKept = item.use_case_comments.some((c) => c.author_role === 'manager' && c.body === oldText)
+    const alreadyKept = item.use_case_comments.some((c) => isByManager(c) && c.body === oldText)
     if (!alreadyKept) {
       const { comment, error } = await addComment(item.id, oldText)
       if (error) return `Nothing was saved: the old manager comment could not be kept in the previous versions. ${error}`
@@ -290,18 +321,28 @@ function useReview(item, onSaved, onCommentAdded) {
   }
 
   return {
-    select: <StatusSelect value={statusDraft ?? item.status} onChange={changeStatus} disabled={saving} />,
+    select: rights.note ? (
+      <p className="text-xs text-muted">{rights.note}</p>
+    ) : (
+      <StatusSelect
+        value={statusDraft ?? item.status}
+        // The current status and the allowed ones, in the order of the flow.
+        options={STATUSES.filter((s) => s === item.status || rights.statuses.includes(s))}
+        onChange={changeStatus}
+        disabled={saving}
+      />
+    ),
     thread: {
       item,
       statusDraft,
       onSave: whileSaving(saveAll),
-      onSaveManagerComment: whileSaving(saveManagerComment),
+      onSaveManagerComment: rights.canReview ? whileSaving(saveManagerComment) : undefined,
       onCancel: cancel,
     },
   }
 }
 
-function StatusSelect({ value, onChange, disabled }) {
+function StatusSelect({ value, options, onChange, disabled }) {
   const id = useId()
   return (
     <div>
@@ -315,7 +356,7 @@ function StatusSelect({ value, onChange, disabled }) {
         disabled={disabled}
         className={`${inputClass} py-1.5 text-sm`}
       >
-        {STATUSES.map((s) => (
+        {options.map((s) => (
           <option key={s} value={s}>
             {s}
           </option>
@@ -325,7 +366,7 @@ function StatusSelect({ value, onChange, disabled }) {
   )
 }
 
-function ReviewList({ items, onSaved, onCommentAdded }) {
+function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
   return (
     <>
       {/* Wide screens (768px and up): table. AI tool and Hours get their own columns from 1024px;
@@ -338,11 +379,11 @@ function ReviewList({ items, onSaved, onCommentAdded }) {
               <th scope="col" className="px-4 py-3 font-semibold">Use case</th>
               <th scope="col" className="hidden w-28 px-4 py-3 font-semibold lg:table-cell">AI tool</th>
               <th scope="col" className="hidden w-36 px-4 py-3 font-semibold lg:table-cell">Hours / week</th>
-              <th scope="col" className="w-48 px-4 py-3 font-semibold">Review</th>
+              <th scope="col" className="w-56 px-4 py-3 font-semibold">Review</th>
             </tr>
           </thead>
           {items.map((item) => (
-            <ReviewRow key={item.id} item={item} onSaved={onSaved} onCommentAdded={onCommentAdded} />
+            <ReviewRow key={item.id} item={item} rights={rightsFor(item)} onSaved={onSaved} onCommentAdded={onCommentAdded} />
           ))}
         </table>
       </div>
@@ -350,7 +391,7 @@ function ReviewList({ items, onSaved, onCommentAdded }) {
       {/* Narrow screens: one card per use case */}
       <ul className="space-y-3 md:hidden">
         {items.map((item) => (
-          <ReviewCard key={item.id} item={item} onSaved={onSaved} onCommentAdded={onCommentAdded} />
+          <ReviewCard key={item.id} item={item} rights={rightsFor(item)} onSaved={onSaved} onCommentAdded={onCommentAdded} />
         ))}
       </ul>
     </>
@@ -358,14 +399,14 @@ function ReviewList({ items, onSaved, onCommentAdded }) {
 }
 
 // One tbody per use case: the data row, and the comments below it.
-function ReviewRow({ item, onSaved, onCommentAdded }) {
-  const { select, thread } = useReview(item, onSaved, onCommentAdded)
+function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
+  const { select, thread } = useReview(item, rights, onSaved, onCommentAdded)
   return (
     <tbody className="border-t border-black/10">
       <tr className="align-top">
         <td className="px-4 py-3">
           <p className="break-words font-semibold text-ink">{authorName(item)}</p>
-          <p className="mt-0.5 break-words text-xs text-muted">{departmentName(item)}</p>
+          <p className="mt-0.5 break-words text-xs text-muted">{formatArea(item.areas)}</p>
         </td>
         <td className="px-4 py-3">
           <div className="flex items-start justify-between gap-2">
@@ -394,8 +435,8 @@ function ReviewRow({ item, onSaved, onCommentAdded }) {
   )
 }
 
-function ReviewCard({ item, onSaved, onCommentAdded }) {
-  const { select, thread } = useReview(item, onSaved, onCommentAdded)
+function ReviewCard({ item, rights, onSaved, onCommentAdded }) {
+  const { select, thread } = useReview(item, rights, onSaved, onCommentAdded)
   return (
     <li className="rounded-2xl border-t-4 border-gold bg-white p-4 shadow-sm ring-1 ring-black/5">
       <div className="flex items-start justify-between gap-3">
@@ -409,8 +450,8 @@ function ReviewCard({ item, onSaved, onCommentAdded }) {
           <dd className="mt-0.5 break-words text-ink">{authorName(item)}</dd>
         </div>
         <div>
-          <dt className={labelClass}>Department</dt>
-          <dd className="mt-0.5 break-words text-ink">{departmentName(item)}</dd>
+          <dt className={labelClass}>Area</dt>
+          <dd className="mt-0.5 break-words text-ink">{formatArea(item.areas)}</dd>
         </div>
         <div>
           <dt className={labelClass}>AI tool</dt>

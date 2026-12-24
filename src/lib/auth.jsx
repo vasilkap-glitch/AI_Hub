@@ -3,7 +3,17 @@ import { supabase } from './supabase'
 
 const AuthContext = createContext(null)
 
-// Keeps track of who is logged in (session) and their profile (name, role, department).
+// Roles by rank: a higher role has all the rights of the lower ones.
+const ROLE_RANKS = { employee: 1, manager: 2, reviewer: 3, admin: 4 }
+
+// "At least": hasRole(profile, 'manager') is true for manager, reviewer and admin.
+// user is anything with a role: a profile, or { role }. No user or an unknown role gives false.
+// This only decides what the interface shows; the database enforces the real rules.
+export function hasRole(user, role) {
+  return (ROLE_RANKS[user?.role] ?? 0) >= ROLE_RANKS[role]
+}
+
+// Keeps track of who is logged in (session) and their profile (name, role, area).
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
@@ -16,7 +26,7 @@ export function AuthProvider({ children }) {
     }
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, role, department_id, departments(name)')
+      .select('id, full_name, role, area_id, areas(name_en, departments(name_en))')
       .eq('id', userId)
       .single()
     setProfile(error ? null : data)

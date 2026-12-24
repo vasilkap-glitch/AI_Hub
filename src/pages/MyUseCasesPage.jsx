@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { COMMENT_COLUMNS, formatAiTool, formatHours, friendlyError } from '../lib/useCases'
+import { formatArea, loadDepartments } from '../lib/areas'
 import { addComment, appendComment } from '../lib/comments'
+import { isContentLocked } from '../lib/statuses'
 import { ErrorMessage } from '../components/FormField'
 import UseCaseForm from '../components/UseCaseForm'
 import StatusBadge from '../components/StatusBadge'
@@ -10,7 +12,9 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import ProblemPreview from '../components/ProblemPreview'
 import CommentThread from '../components/CommentThread'
 
-const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, department_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, use_case_comments(${COMMENT_COLUMNS})`
+const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, use_case_comments(${COMMENT_COLUMNS})`
+const LOCKED =
+  'This use case can no longer be edited, because its status has changed. Press Cancel and add the new information as a comment.'
 const NOT_FOUND = 'This use case was not found or it is not yours. Reload the page and try again.'
 
 // "My use cases": the logged-in user's own use cases, plus the form to add or edit one.
@@ -55,13 +59,9 @@ export default function MyUseCasesPage() {
   }, [loadUseCases])
 
   useEffect(() => {
-    supabase
-      .from('departments')
-      .select('id, name')
-      .order('name')
-      .then(({ data, error }) => {
-        if (!error) setDepartments(data)
-      })
+    loadDepartments().then(({ data, error }) => {
+      if (!error) setDepartments(data)
+    })
   }, [])
 
   // Returns '' when the comment is saved, otherwise the error to show (see CommentThread).
@@ -97,7 +97,10 @@ export default function MyUseCasesPage() {
 
     if (error || (!isNew && data.length === 0)) {
       setSaving(false)
-      setFormError(error ? friendlyError(error, 'save this use case') : NOT_FOUND)
+      // 42501 on an own use case: a reviewer or manager changed the status after the form was opened.
+      const locked = !isNew && error?.code === '42501'
+      setFormError(locked ? LOCKED : error ? friendlyError(error, 'save this use case') : NOT_FOUND)
+      if (locked) loadUseCases()
       return
     }
 
@@ -159,7 +162,7 @@ export default function MyUseCasesPage() {
           <h1 className="font-display text-3xl font-bold text-ink">My use cases</h1>
           <p className="mt-1 text-muted">
             How you use AI at work
-            {profile?.departments?.name ? ` · ${profile.departments.name}` : ''}
+            {profile?.areas ? ` · ${formatArea(profile.areas)}` : ''}
           </p>
         </div>
         {!editing && (
@@ -185,7 +188,7 @@ export default function MyUseCasesPage() {
           initial={editing === 'new' ? null : editing}
           comments={editing.use_case_comments}
           departments={departments}
-          defaultDepartmentId={profile?.department_id}
+          defaultAreaId={profile?.area_id}
           saving={saving}
           serverError={formError}
           onSave={handleSave}
@@ -248,17 +251,29 @@ function EmptyState({ onAdd }) {
   )
 }
 
+// Shown instead of "Edit" once the status is not Idea; the database refuses the change either way.
+function LockedNote({ item }) {
+  if (!isContentLocked(item)) return null
+  return (
+    <p className="mb-2 text-xs text-muted">
+      Editing is closed because the status is “{item.status}”. Add new information as a comment.
+    </p>
+  )
+}
+
 function RowActions({ item, onEdit, onDelete }) {
   return (
     <div className="flex gap-2">
-      <button
-        type="button"
-        onClick={() => onEdit(item)}
-        aria-label={`Edit “${item.title}”`}
-        className="rounded-md border border-black/20 bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-paper"
-      >
-        Edit
-      </button>
+      {!isContentLocked(item) && (
+        <button
+          type="button"
+          onClick={() => onEdit(item)}
+          aria-label={`Edit “${item.title}”`}
+          className="rounded-md border border-black/20 bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-paper"
+        >
+          Edit
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onDelete(item)}
@@ -281,8 +296,8 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">Title</th>
               <th scope="col" className="w-28 px-4 py-3 font-semibold">AI tool</th>
-              <th scope="col" className="w-32 px-4 py-3 font-semibold">Hours / week</th>
-              <th scope="col" className="w-28 px-4 py-3 font-semibold">Status</th>
+              <th scope="col" className="w-24 px-4 py-3 font-semibold">Hours / week</th>
+              <th scope="col" className="w-44 px-4 py-3 font-semibold">Status</th>
               <th scope="col" className="w-40 px-4 py-3 font-semibold">
                 <span className="sr-only">Actions</span>
               </th>
@@ -307,6 +322,7 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
               </tr>
               <tr>
                 <td colSpan={5} className="px-4 pb-4">
+                  <LockedNote item={item} />
                   <CommentThread item={item} onSave={onSaveComment} />
                 </td>
               </tr>
@@ -337,7 +353,10 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
             <div className="mt-3">
               <RowActions item={item} onEdit={onEdit} onDelete={onDelete} />
             </div>
-            <CommentThread item={item} onSave={onSaveComment} className="mt-4 border-t border-black/10 pt-3" />
+            <div className="mt-4 border-t border-black/10 pt-3">
+              <LockedNote item={item} />
+              <CommentThread item={item} onSave={onSaveComment} />
+            </div>
           </li>
         ))}
       </ul>

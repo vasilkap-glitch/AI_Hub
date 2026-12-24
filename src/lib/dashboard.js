@@ -1,9 +1,7 @@
 // Dashboard numbers. Pure functions: they take the loaded use cases (and departments) and return
 // plain numbers or rows. No React, no Supabase, no formatting, so each can be checked by hand.
-import { AI_TOOLS, STATUSES } from './useCases'
-
-// The status whose hours count as "saved". It is one of STATUSES.
-const IN_USE = STATUSES.find((s) => s === 'In use')
+import { IN_USE, STATUSES } from './statuses'
+import { AI_TOOLS } from './useCases'
 
 // hours_saved_per_week is numeric(6,2) in the database and may arrive as a string.
 function toHours(value) {
@@ -31,16 +29,16 @@ export function countByStatus(useCases) {
   }))
 }
 
-// Card 3: hours per department, every department from the departments table (0 when none).
+// Card 3: hours per department (the department of the use case's area), every department from the departments table (0 when none).
 // inUse = only status "In use" (adds up to totalHoursInUse); all = every status.
 // A use case whose department is missing from the list goes to one extra row, so no hours are lost.
 export function hoursByDepartment(useCases, departments) {
-  const rows = departments.map((d) => ({ id: d.id, label: d.name, inUse: 0, all: 0 }))
+  const rows = departments.map((d) => ({ id: d.id, label: d.name_en, inUse: 0, all: 0 }))
   const byId = new Map(rows.map((row) => [row.id, row]))
   let unknown = null
 
   for (const u of useCases) {
-    let row = byId.get(u.department_id)
+    let row = byId.get(u.areas?.department_id)
     if (!row) {
       unknown ??= { id: null, label: 'Unknown department', inUse: 0, all: 0 }
       row = unknown

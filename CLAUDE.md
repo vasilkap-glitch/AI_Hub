@@ -1,6 +1,6 @@
-# AI Use-Case Tracker
+# AI Hub (AI Use-Case Tracker)
 
-Employees log how they use AI at work; a manager reviews the entries and sees a dashboard of
+Employees log how they use AI at work; managers and reviewers review the entries and sees a dashboard of
 hours saved per week. Source of truth for requirements: the project spec PDF (AI Implementers
 Academy, Dec 7, 2026).
 
@@ -30,37 +30,62 @@ Academy, Dec 7, 2026).
 │   ├── config.js           # GitHub URL, motto, demo manager account
 │   ├── index.css           # Tailwind + brand tokens (@theme) + radar animation
 │   ├── lib/supabase.js     # the single Supabase client
-│   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile
-│   ├── lib/useCases.js     # AI_TOOLS, STATUSES, formatHours, formatDateTime, friendlyError (readable error messages)
+│   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile; hasRole (role ranks)
+│   ├── lib/statuses.js     # the seven statuses, flow order, manager transitions, isContentLocked
+│   ├── lib/areas.js        # loadDepartments (departments with their areas), formatArea
+│   ├── lib/useCases.js     # AI_TOOLS, formatHours, formatDateTime, friendlyError (readable error messages)
 │   ├── lib/comments.js     # addComment (insert into use_case_comments), appendComment, splitComments
 │   ├── lib/dashboard.js    # pure functions behind the dashboard cards
 │   ├── components/         # AuthLayout, AppLayout, Footer, Radar, FormField, ProtectedRoute,
 │   │                       # ManagerRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
-│   │                       # CommentThread, ManagerComment, PasswordInput, ...
+│   │                       # CommentThread, ManagerComment, PasswordInput, AreaSelect, ...
 │   ├── components/dashboard/  # one component per dashboard card
 │   └── pages/              # LoginPage, SignupPage, MyUseCasesPage, ReviewPage, DashboardPage
 ├── supabase/
-│   ├── migrations/         # schema, triggers, RLS policies, departments seed
+│   ├── migrations/         # schema, triggers, RLS policies, departments and areas seed
 │   ├── seed/               # sample_use_cases.sql: fictional sample data for the dashboard;
 │   │                       # backfill_manager_comment_at.sql: one-off dates for old comments
-│   └── tests/              # comments_security.sql: run in the SQL Editor, ends with rollback, every row must be PASS
+│   └── tests/              # comments_security.sql, status_rules.sql: run in the SQL Editor, end with
+│                           # rollback, every row must be PASS
 └── .claude/
     └── skills/<skill-name>/SKILL.md
 ```
 
 ## Database (Supabase)
 
-Table names are fixed by the spec. Columns may be added, never renamed.
+Columns may be added, never renamed. One exception, approved by Vasilka on 2026-12-24: the old
+`departments` table became `areas`, and `department_id` in `profiles` and `use_cases` became `area_id`
+(migration `20261224000001_departments_areas.sql`).
 
-- **departments**: `id`, `name`
-- **profiles**: `id` (→ `auth.users`), `full_name`, `department_id`, `role` (`employee` | `manager`, default `employee`), `created_at`
-- **use_cases**: `id`, `user_id` (→ `profiles`), `title`, `problem`, `ai_tool`, `ai_tool_other`, `department_id`, `hours_saved_per_week`, `status`, `manager_comment`, `manager_comment_at`, `created_at`, `updated_at`
+- **departments** (company departments, 7): `id`, `code`, `name_en`, `name_mk`, `sort_order`, `created_at`
+- **areas** (areas of work inside a department, 14): `id`, `code`, `name_en`, `name_mk`, `short_code`, `sort_order`, `department_id` (→ `departments`), `created_at`
+- **manager_departments** (which manager is responsible for which department): `manager_id` (→ `profiles`), `department_id` (→ `departments`), `assigned_by`, `assigned_at`
+- **profiles**: `id` (→ `auth.users`), `full_name`, `area_id` (→ `areas`, nullable), `role` (`employee` | `manager` | `reviewer` | `admin`, default `employee`), `created_at`
+- **use_cases**: `id`, `user_id` (→ `profiles`), `title`, `problem`, `ai_tool`, `ai_tool_other`, `area_id` (→ `areas`), `hours_saved_per_week`, `status`, `manager_comment`, `manager_comment_at`, `created_at`, `updated_at`
 - **use_case_comments**: `id`, `use_case_id` (→ `use_cases`, delete cascade), `author_id` (→ `auth.users`, set null), `author_name`, `author_role`, `body`, `created_at`
 
 Allowed values:
 - `ai_tool`: ChatGPT, Claude, Copilot, Gemini, Other
 - `ai_tool_other`: the tool's name, required when `ai_tool` = Other (trimmed, 1-50 characters), NULL for every other tool (check `use_cases_ai_tool_other_check`)
-- `status`: Idea, Testing, In use, Rejected (default Idea)
+- `status`: Idea, Manager approved, Committee approved, In development, Testing, In use (the flow, in this order), plus Rejected, possible at any step (default Idea)
+
+### Current model (2026-12-24, migration `20261224000001_departments_areas.sql`)
+Where an older decision below disagrees, this section is the one that is valid.
+- **Two levels:** users and use cases are attached to an **area**; the department comes from the area. Names are in `name_en` and `name_mk`; the app shows `name_en` until the translation phase.
+- **Four roles by rank:** employee < manager < reviewer < admin; a higher role has all the rights of the lower ones. Every sign-up is `employee`. Roles and `manager_departments` are changed only in the SQL Editor.
+- **Helper functions** (security definer, no access for `anon`): `is_manager()` = manager **or higher**, `is_reviewer()` = reviewer or admin, `is_admin()`, `manages_area(area)` = the user is responsible for the department of that area (it does not check the role).
+- **Who changes the status** (trigger `protect_use_case_fields`; the policy `use_cases_update_manager` lets every manager or higher reach every row and the trigger decides):
+  - reviewer and admin: any of the seven values, any department;
+  - manager: only in the departments in `manager_departments`, and only Idea → Manager approved, Idea → Rejected, Manager approved → Rejected;
+  - when the **author's role is manager**, no manager may change the status or the manager comment (their own idea included); only reviewer and admin;
+  - employee: never.
+- **`manager_comment`** follows the same people and departments as the status.
+- **Content lock:** `title`, `problem`, `ai_tool`, `ai_tool_other`, `area_id` and `hours_saved_per_week` can be changed only by the author and only while the status is Idea. After that nobody changes them through the API; new information goes through comments. A reviewer or admin who sets the status back to Idea unlocks the content.
+- Content and status / `manager_comment` cannot change in the same update. `id`, `user_id` and `created_at` never change.
+- A comment on every status change is required by the Review page, not by the database.
+- `use_case_comments.author_role` allows all four roles.
+- Reading: `departments` and `areas` by everyone, also signed out. `manager_departments`: own rows; reviewer and admin all rows. `profiles`, `use_cases` and `use_case_comments`: own rows; manager or higher all rows. (Visibility for employees changes in phase 4.)
+- `manager_departments` has no write access through the API.
 
 ### Database decisions (approved 2026-12-14)
 - Migrations: `20261214000001_init_schema.sql` (tables, triggers, RLS, grants) and `20261214000002_seed_departments.sql`.
@@ -97,7 +122,8 @@ Allowed values:
 - Shows Title, AI tool (as "Other: <name>" when the tool is Other), Hours saved per week, Status and the manager comment (only if there is one). Clear empty-state message when the list is empty.
 - A short preview of Problem sits under each title (no extra column): in the table one line in small muted text, cut with an ellipsis (`truncate`); on cards at most two lines (`line-clamp-2`). No hover tooltip. The table is `table-fixed`, so a long problem text never widens it or causes horizontal scrolling.
 - `ProblemPreview` component: a small "Show more" button under the preview expands the full Problem text in the same row or card (line breaks kept with `whitespace-pre-line`, very long words wrap with `wrap-anywhere`); it then says "Show less". The button appears only when the preview is really cut off; this is re-measured with a `ResizeObserver` and on window resize. The button has `aria-expanded` and `aria-controls` and works with the keyboard (Tab, Enter / Space).
-- One form for new and edit: Title (required, max 200), Problem it solves (required, textarea), AI tool (dropdown of the five allowed values; when "Other" is chosen a required "Which tool?" text field appears right below it, trimmed, max 50; any other tool saves `ai_tool_other` = null), Department (dropdown from `departments`, pre-selected with the user's own department), Hours saved per week (number, 0 to 168).
+- One form for new and edit: Title (required, max 200), Problem it solves (required, textarea), AI tool (dropdown of the five allowed values; when "Other" is chosen a required "Which tool?" text field appears right below it, trimmed, max 50; any other tool saves `ai_tool_other` = null), Area (`AreaSelect`: areas grouped by department, pre-selected with the user's own area), Hours saved per week (number, 0 to 168).
+- **Content lock:** "Edit" is shown only while the status is Idea (`isContentLocked`). After that a short note says that editing is closed and new information goes through comments. If the status changes while the form is open, the database refuses the save and the form explains why. "Delete" stays.
 - The form never sends `status` or `manager_comment`. New rows get `Idea` from the database default; the `protect_use_case_fields` trigger blocks any attempt to change them.
 - Edit and delete also filter by `user_id`; if 0 rows come back the user sees "not found or not yours". RLS is the real protection.
 - Delete always asks for confirmation in a dialog first.
@@ -110,7 +136,7 @@ Allowed values:
 - The same pattern in the "My use cases" list and in "Review" (edit mode in "My use cases" is different, see above). Closed: the manager comment with its date and time (`ManagerComment`, read-only, only when there is one), the comments from oldest to newest, and the "Add comment" button. Open: the button is replaced by one field ("Your comment", max 500 characters) with exactly one "Save" button and "Cancel".
 - Each comment shows the name, role, date and time. `formatDateTime` in `src/lib/useCases.js` always uses the 24-hour format and Europe/Skopje, e.g. "15 Dec 2026, 14:05".
 - Only the newest 10 comments are shown; "+ Show earlier comments (N)" opens all older ones.
-- Old versions of the manager comment are stored as comments but are not shown in the thread and do not count toward the newest 10. `splitComments` in `src/lib/comments.js` finds them: written by a manager and starting with "Previous manager comment (". `ManagerComment` shows them inside its box, under the current text, collapsed behind "Previous versions (N)", newest first, each with its old date and time and text in smaller grey text. The same on both pages and in edit mode.
+- Old versions of the manager comment are stored as comments but are not shown in the thread and do not count toward the newest 10. `splitComments` in `src/lib/comments.js` finds them: written by a manager or higher (`isByManager`) and starting with "Previous manager comment (". `ManagerComment` shows them inside its box, under the current text, collapsed behind "Previous versions (N)", newest first, each with its old date and time and text in smaller grey text. The same on both pages and in edit mode.
 - The comments come in the same query as the use cases (`use_case_comments(...)`), so the migration must be in the database before this code is deployed. New comments from other people appear after a page reload.
 - `addComment` in `src/lib/comments.js` sends only `use_case_id` and `body` (trimmed). An empty comment is rejected. If saving fails the typed text stays in the field.
 - In "My use cases" the text always goes to the thread, also when the user is a manager. In "Review" see the rules below.
@@ -118,9 +144,10 @@ Allowed values:
 - The delete dialog says "together with all its comments" when there are any.
 
 ### Review (`/review`, built on feature/manager-review)
-- For managers only. Lists ALL use cases from all employees, newest first (`created_at desc`). Author and department names come through the foreign keys: `profiles(full_name)` and `departments(name)` in the same select.
-- Shows Author, Department, Title, a Problem preview (`ProblemPreview`), AI tool (`formatAiTool`), Hours saved per week (`formatHours`), Status (`StatusBadge`) and the manager comment.
-- Two filters above the list: Status (All + the four statuses) and Department (All + the `departments` table). Filtering happens in the browser on the loaded list. A count says "Showing X of Y"; when nothing matches there is a clear message and a "Clear filters" button.
+- For managers and higher. Lists ALL use cases from all employees, newest first (`created_at desc`). Author, area and department names come through the foreign keys: `profiles(full_name, role)` and `areas(name_en, department_id, departments(name_en))` in the same select.
+- `reviewRights` in `ReviewPage.jsx` decides what is offered for each use case, following the database trigger. Reviewer and admin: all statuses. Manager: the current status and the allowed next ones, only for ideas of employees in their own departments (`manager_departments`). Otherwise there is a short note instead of the dropdown. Without the right to review there is no "Edit" on the manager comment, and "Add comment" always writes to the thread.
+- Shows Author, Area and department (`formatArea`), Title, a Problem preview (`ProblemPreview`), AI tool (`formatAiTool`), Hours saved per week (`formatHours`), Status (`StatusBadge`) and the manager comment.
+- Two filters above the list: Status (All + the seven statuses) and Department (All + the `departments` table). Filtering happens in the browser on the loaded list. A count says "Showing X of Y"; when nothing matches there is a clear message and a "Clear filters" button.
 - The Review column has only the Status dropdown, without a Save button. Choosing another status opens the comment field under that row and is only a draft until Save. A comment is then required: without it nothing is saved and the message is "Write a comment to change the status." Cancel restores the old status.
 - The single Save stores the comment and the status (if it was changed). If `manager_comment` is NULL the text becomes `manager_comment`, in one update together with the status, so both are saved or none; the update has `.is('manager_comment', null)` so it never overwrites a comment another manager wrote in the meantime. Otherwise the text is added to `use_case_comments`.
 - With an existing manager comment there are two requests, the status first and then the comment. If only the status is saved, the message says so, the typed text stays, and Save sends only the comment. The row stays visible until then even if it no longer matches the filters (`hasUnsavedComment`).
@@ -129,17 +156,17 @@ Allowed values:
 - The manager comment cannot be empty or removed on this page. If the text did not change, nothing is added to the comments; a status change together with an unchanged text is refused with "Change the comment to change the status."
 - Updates send ONLY `status` and `manager_comment`; `manager_comment_at` comes back from the database. Errors are shown through `friendlyError()`. Nothing is shown as saved unless the database confirmed it.
 - Wide screens (md, 768px and up): table with columns Author, Use case, Review; from lg (1024px) AI tool and Hours / week get their own columns, between 768 and 1024px they are shown in one line under the title. Narrow screens: one card per use case. No horizontal scrolling.
-- `ManagerRoute` (`src/components/ManagerRoute.jsx`) sits inside `ProtectedRoute` and `AppLayout`. It waits for `loading` and the profile, then sends anyone whose `profile.role` is not `manager` to `/my-use-cases`. The "Review" link in the header is shown only to managers.
+- `ManagerRoute` (`src/components/ManagerRoute.jsx`) sits inside `ProtectedRoute` and `AppLayout`. It waits for `loading` and the profile, then sends anyone below manager (`hasRole(profile, 'manager')` is false) to `/my-use-cases`. The "Review" link in the header is shown only to managers and higher.
 - **The frontend check is only for comfort.** The real protection is in the database: the `use_cases_select_manager` / `use_cases_update_manager` policies (via `is_manager()`) and the `protect_use_case_fields` trigger. An employee who calls the API directly still cannot read other people's rows or change `status` / `manager_comment`.
 - After login everyone still lands on `/my-use-cases`, managers included.
 - No database change was needed for this page.
 
 ### Dashboard (`/dashboard`, built on feature/dashboard)
-- Manager-only (`ManagerRoute`, "Dashboard" link next to "Review"); the real protection is the `use_cases_select_manager` policy. Built with the `new-dashboard-card` skill (`.claude/skills/new-dashboard-card/SKILL.md`).
-- `DashboardPage` loads `use_cases` (`status, hours_saved_per_week, ai_tool, department_id, departments(name)`) and `departments` once; every card is computed in the browser by the pure functions in `src/lib/dashboard.js`. Loading, error (`friendlyError` + "Try again") and empty ("No use cases yet") are handled. No database change.
+- For managers and higher (`ManagerRoute`, "Dashboard" link next to "Review"); the real protection is the `use_cases_select_manager` policy. Built with the `new-dashboard-card` skill (`.claude/skills/new-dashboard-card/SKILL.md`).
+- `DashboardPage` loads `use_cases` (`status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)`) and the departments (`loadDepartments`) once; every card is computed in the browser by the pure functions in `src/lib/dashboard.js`. Loading, error (`friendlyError` + "Try again") and empty ("No use cases yet") are handled. No database change.
 - Total hours saved per week: the sum of `hours_saved_per_week` for status In use only, as one big number.
-- Use cases per status: the count for each of the four `STATUSES`, with `StatusBadge` and a bar; a status with no records shows 0.
-- Hours saved per week by department: every department (also with 0 h) in grid rows with two columns, "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
+- Use cases per status: the count for each of the seven `STATUSES`, with `StatusBadge` and a bar; a status with no records shows 0.
+- Hours saved per week by department: every department (also with 0 h; the department of a use case comes from its area) in grid rows with two columns, "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
 - Most used AI tools: the count per `ai_tool` (all statuses; "Other" is one group), most used first, ties in `AI_TOOLS` order; a tool with no records shows 0.
 
 ## Local commands
@@ -158,13 +185,14 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 
 ### Security (enforced in the database, not the UI)
 - Enable Row Level Security on every table. No table without RLS and explicit policies.
+- In the app, check roles only with `hasRole(user, role)` ("at least"), and take statuses only from `src/lib/statuses.js`.
 - Hiding a button is not security. Every permission must be enforced by RLS, a trigger or a database function.
 - An employee may read, create, edit and delete only their own use cases.
 - An employee must never be able to change `status` or `manager_comment`, even on their own rows. Use a trigger or database function; explain the options before writing one.
-- No user may change their own `role`. New profiles always get `employee`. The manager role is set by hand in the Supabase dashboard.
-- Managers may read all use cases and update only `status` and `manager_comment` on others' rows.
+- No user may change their own `role`. New profiles always get `employee`. The other roles are set by hand in the Supabase SQL Editor.
+- Managers and higher may read all use cases. On others' rows they may update only `status` and `manager_comment`, within the rules in "Current model".
 - Only the owner of a use case and managers may read and add comments under it. Nobody may edit or delete a comment through the app. The author, role and time of a comment are always set by the database.
-- Everyone, including signed-out visitors, may read `departments` (for the sign-up dropdown). Signed-out visitors may read nothing else and write nothing.
+- Everyone, including signed-out visitors, may read `departments` and `areas` (for the sign-up dropdown). Signed-out visitors may read nothing else and write nothing.
 - Use only the publishable (anon) key in the frontend.
 - Never put the service_role key in the frontend, the repository or Netlify.
 

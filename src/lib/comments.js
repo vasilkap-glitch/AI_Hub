@@ -1,3 +1,4 @@
+import { hasRole } from './auth'
 import { supabase } from './supabase'
 import { COMMENT_COLUMNS, formatDateTime, friendlyError } from './useCases'
 
@@ -9,10 +10,15 @@ export function previousVersionBody(at, text) {
   return `${PREVIOUS_PREFIX}${formatDateTime(at)}): ${text}`
 }
 
+// True when this comment was written by a manager or higher (author_role is a copy of the role).
+export function isByManager(comment) {
+  return hasRole({ role: comment.author_role }, 'manager')
+}
+
 // Separates the thread from the old versions of the manager comment (only comments written by a
-// manager count as such). The input is oldest first; previousVersions are newest first.
+// manager or higher count as such). The input is oldest first; previousVersions are newest first.
 export function splitComments(comments = []) {
-  const isPrevious = (c) => c.author_role === 'manager' && c.body.startsWith(PREVIOUS_PREFIX)
+  const isPrevious = (c) => isByManager(c) && c.body.startsWith(PREVIOUS_PREFIX)
   return {
     thread: comments.filter((c) => !isPrevious(c)),
     previousVersions: comments

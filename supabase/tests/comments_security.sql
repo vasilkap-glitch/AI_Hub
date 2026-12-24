@@ -1,13 +1,14 @@
 -- =====================================================================
 -- AI Use-Case Tracker: security tests for the comments
 -- Run the whole file in Supabase -> SQL Editor, as postgres, after
--- migration 20261216000001_add_use_case_comments.sql.
+-- migration 20261224000001_departments_areas.sql.
 --
 -- Nothing is saved: everything runs in one transaction that ends with
 -- ROLLBACK, and every single test is also undone right after it runs.
 --
--- Needs these profiles (full_name): 'Ana test', 'Bojan test' (both
--- employee) and 'Demo Manager' (manager).
+-- The file does not need any existing data: it creates two employees
+-- ('Ana test', 'Bojan test') and a manager ('Demo Manager', responsible
+-- for the department of the test use case), and ROLLBACK removes them.
 --
 -- Result: one table. The first row is the summary; every row must say
 -- PASS. 'refused (42501)' = no permission, 'refused (23514)' = the value
@@ -81,10 +82,10 @@ $$;
 
 do $$
 declare
-  v_ana      uuid;
-  v_bojan    uuid;
-  v_manager  uuid;
-  v_dept     uuid;
+  v_ana      uuid := gen_random_uuid();
+  v_bojan    uuid := gen_random_uuid();
+  v_manager  uuid := gen_random_uuid();
+  v_area     uuid;
   v_case     uuid := gen_random_uuid();   -- temporary use case of Ana
   v_c_ana    uuid := gen_random_uuid();   -- comment written by Ana
   v_c_mgr    uuid := gen_random_uuid();   -- comment written by the manager
@@ -94,20 +95,21 @@ begin
   -- -------------------------------------------------------------------
   -- Setup (as postgres, undone by ROLLBACK)
   -- -------------------------------------------------------------------
-  if (select count(*) from public.profiles where full_name = 'Ana test'     and role = 'employee') <> 1
-  or (select count(*) from public.profiles where full_name = 'Bojan test'   and role = 'employee') <> 1
-  or (select count(*) from public.profiles where full_name = 'Demo Manager' and role = 'manager')  <> 1
-  then
-    raise exception 'Setup: needs exactly one Ana test (employee), one Bojan test (employee) and one Demo Manager (manager)';
-  end if;
+  -- The sign-up trigger creates the profiles. These users have no
+  -- password and cannot log in.
+  insert into auth.users (id, aud, role, email, raw_user_meta_data)
+  select x.id, 'authenticated', 'authenticated', x.id || '@example.invalid', jsonb_build_object('full_name', x.name)
+  from (values (v_ana, 'Ana test'), (v_bojan, 'Bojan test'), (v_manager, 'Demo Manager')) as x (id, name);
 
-  select id into v_ana     from public.profiles where full_name = 'Ana test';
-  select id into v_bojan   from public.profiles where full_name = 'Bojan test';
-  select id into v_manager from public.profiles where full_name = 'Demo Manager';
-  select id into v_dept    from public.departments order by name limit 1;
+  update public.profiles set role = 'manager' where id = v_manager;
 
-  insert into public.use_cases (id, user_id, title, problem, ai_tool, department_id, manager_comment)
-  values (v_case, v_ana, 'Security test', 'Temporary row for the security test', 'Claude', v_dept, 'Original manager comment');
+  select id into v_area from public.areas order by code limit 1;
+
+  insert into public.manager_departments (manager_id, department_id)
+  select v_manager, a.department_id from public.areas a where a.id = v_area;
+
+  insert into public.use_cases (id, user_id, title, problem, ai_tool, area_id, manager_comment)
+  values (v_case, v_ana, 'Security test', 'Temporary row for the security test', 'Claude', v_area, 'Original manager comment');
 
   -- An old date, so that "not changed" and "set to now" can be told apart.
   update public.use_cases set manager_comment_at = v_old_date where id = v_case;
@@ -255,9 +257,9 @@ begin
               select (manager_comment_at = %L::timestamptz)::text from u$q$, v_case, v_old_date), 'true');
 
   perform pg_temp.run_test('G5 Ana adds a use case with a manager_comment_at: it stays empty', 'authenticated', v_ana,
-    format($q$with i as (insert into public.use_cases (title, problem, ai_tool, department_id, manager_comment_at)
+    format($q$with i as (insert into public.use_cases (title, problem, ai_tool, area_id, manager_comment_at)
                          values ('Security test 2', 'Temporary', 'Claude', %L, '2020-01-01') returning manager_comment_at)
-              select (manager_comment_at is null)::text from i$q$, v_dept), 'true');
+              select (manager_comment_at is null)::text from i$q$, v_area), 'true');
 
   perform pg_temp.run_test('G6 Manager sends another manager_comment_at: the old date stays', 'authenticated', v_manager,
     format($q$with u as (update public.use_cases set manager_comment_at = '2020-01-01' where id = %L returning manager_comment_at)
