@@ -176,7 +176,7 @@ Where an older decision below disagrees, this section is the one that is valid.
 - `DashboardPage` loads `use_cases` (`status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)`) and the departments (`loadDepartments`) once; every card is computed in the browser by the pure functions in `src/lib/dashboard.js`. Loading, error (`friendlyError` + "Try again") and empty ("No use cases yet") are handled. No database change.
 - Total hours saved per week: the sum of `hours_saved_per_week` for status In use only, as one big number.
 - Use cases per status: the count for each of the seven `STATUSES`, with `StatusBadge` and a bar; a status with no records shows 0.
-- Hours saved per week by department: every department (also with 0 h; the department of a use case comes from its area) in grid rows with two columns, "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
+- Hours per week by department: every department (also with 0 h; the department of a use case comes from its area) in grid rows with two columns, "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
 - Most used AI tools: the count per `ai_tool` (all statuses; "Other" is one group), most used first, ties in `AI_TOOLS` order; a tool with no records shows 0.
 
 ## Local commands
