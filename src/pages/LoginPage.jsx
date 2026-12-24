@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
+import AuthHeading from '../components/AuthHeading'
 import AuthLayout from '../components/AuthLayout'
 import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
@@ -45,7 +46,7 @@ export default function LoginPage() {
   return (
     <AuthLayout>
       <div className="glass-card p-5 shadow-2xl sm:p-6">
-        <h1 className="font-display text-2xl font-bold text-heading">{t('common.logIn')}</h1>
+        <AuthHeading title={t('login.title', { app: t('app.name') })} />
         <form
           onSubmit={handleSubmit}
           onPointerDownCapture={unlock}
