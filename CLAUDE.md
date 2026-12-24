@@ -31,7 +31,7 @@ Academy, Dec 7, 2026).
 │   ├── i18n/               # en.js (all texts), mk.js (Macedonian, still empty), index.jsx (LanguageProvider, useT)
 │   ├── index.css           # all design tokens (@theme), card / button / field classes, radar animation
 │   ├── lib/supabase.js     # the single Supabase client
-│   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile; hasRole (role ranks)
+│   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile + recovery; hasRole (role ranks)
 │   ├── lib/statuses.js     # the seven statuses, flow order, manager transitions, isContentLocked,
 │   │                       # canAuthorDelete, statusLabel
 │   ├── lib/areas.js        # loadDepartments (departments with their areas), formatArea
@@ -42,7 +42,7 @@ Academy, Dec 7, 2026).
 │   │                       # ManagerRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
 │   │                       # CommentThread, ManagerComment, PasswordInput, AreaSelect, icons (inline SVG), ...
 │   ├── components/dashboard/  # one component per dashboard card
-│   └── pages/              # LoginPage, SignupPage, MyUseCasesPage, ReviewPage, DashboardPage
+│   └── pages/              # LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage, MyUseCasesPage, ReviewPage, DashboardPage
 ├── scripts/
 │   └── check-i18n.mjs      # npm run check:i18n: missing, unused and duplicate translation keys
 ├── supabase/
@@ -125,6 +125,15 @@ Where an older decision below disagrees, this section is the one that is valid.
 - `supabase/seed/backfill_manager_comment_at.sql` is a one-off script that gave the old demo comments a made-up date. It was run on 2026-12-16.
 
 ## Pages
+
+### Forgot password (`/forgot-password`) and Reset password (`/reset-password`)
+- Public pages in the look of the login page. The login page links to Forgot password under the password field.
+- Forgot password always answers "If this email is registered, you will receive a link shortly." Only two errors are shown: no connection, and `over_request_rate_limit` (counted per IP address, before Supabase looks up the account). `over_email_send_rate_limit` and every other error come back only for accounts that exist, so they must never be shown.
+- The link in the email logs the user in. `recovery` in `useAuth()` is true from the `PASSWORD_RECOVERY` event until sign-out; the user's id is kept in `localStorage`, so a refresh or a new tab does not skip it. While it is true, `App.jsx` redirects every other page to `/reset-password`.
+- The form on Reset password is shown only while `recovery` is true. Otherwise: "This link has expired or is not valid." and "Request a new link". The password rule is the one from sign-up (at least 6 characters).
+- After the change the user is signed out and sent to the login page with a message.
+- This guard is only in the interface: the session from the link has the normal rights of that user, and RLS still applies.
+- Supabase, Authentication > URL Configuration > Redirect URLs must contain `<site>/reset-password` for the live site and for `http://localhost:5180`.
 
 ### My use cases (`/my-use-cases`, built on feature/use-case-form)
 - Lists only the logged-in user's own use cases: the query filters `.eq('user_id', user.id)`, because RLS lets a manager read every row. Newest first (`created_at desc`).

@@ -4,7 +4,7 @@ import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 import AuthHeading from '../components/AuthHeading'
 import AuthLayout from '../components/AuthLayout'
-import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
+import FormField, { ErrorMessage, inputClass, primaryButtonClass, successClass } from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
 
 export default function LoginPage() {
@@ -79,6 +79,16 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </FormField>
+          <p className="text-sm">
+            <Link to="/forgot-password" className="link">
+              {t('login.forgot')}
+            </Link>
+          </p>
+          {location.state?.passwordChanged && !error && (
+            <p role="status" className={successClass}>
+              {t('login.passwordChanged')}
+            </p>
+          )}
           <ErrorMessage>{error}</ErrorMessage>
           <button type="submit" disabled={busy} className={`${primaryButtonClass} w-full`}>
             {busy ? t('login.busy') : t('common.logIn')}
