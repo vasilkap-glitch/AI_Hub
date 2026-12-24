@@ -16,16 +16,18 @@ export default function AppLayout() {
 
   const navClass = ({ isActive }) =>
     `rounded-md px-3 py-1.5 text-sm font-medium transition ${
-      isActive ? 'tab-active' : 'text-heading hover:bg-white/10'
+      isActive ? 'tab-active' : 'text-body hover:bg-white/10'
     }`
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b-2 border-brand bg-header/92 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-          <NavLink to="/my-use-cases" className="text-sm font-medium text-heading">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3">
+          <NavLink to="/my-use-cases" className="text-[22px] leading-7 font-medium tracking-[0.5px] text-heading">
             {t('app.name')}
           </NavLink>
+          {/* Between the name and the tabs; hidden while the tabs are on their own row below the name. */}
+          <span aria-hidden="true" className="hidden h-7 w-px shrink-0 bg-field-line sm:block" />
 
           <nav aria-label={t('nav.label')} className="order-3 flex w-full gap-2 sm:order-none sm:w-auto">
             <NavLink to="/my-use-cases" className={navClass}>
