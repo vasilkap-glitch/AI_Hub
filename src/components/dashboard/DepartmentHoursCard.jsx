@@ -7,7 +7,7 @@ import { hoursByDepartment, totalHoursInUse } from '../../lib/dashboard'
 const rowClass = 'grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] items-start gap-x-3 sm:grid-cols-[minmax(0,1fr)_6rem_6rem]'
 const headClass = 'text-xs font-semibold uppercase tracking-wider text-gold-text'
 
-// Card 3: hours saved per week by department. Every department shows, also with 0 h.
+// Card 3: hours per week by department. Every department shows, also with 0 h.
 export default function DepartmentHoursCard({ useCases, departments, loading }) {
   const { t } = useT()
   const rows = hoursByDepartment(useCases, departments, t('dashboard.unknownDepartment'))
