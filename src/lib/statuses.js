@@ -15,6 +15,18 @@ export function statusLabel(status, t) {
   return t(`status.${status}`)
 }
 
+// The look of each status: the only place that decides it. The colors are tokens in src/index.css;
+// icon is a name in STATUS_ICONS (src/components/icons.jsx). Every status in STATUSES needs an entry.
+export const STATUS_STYLES = {
+  Idea: { badge: 'bg-idea text-idea-text border-idea-line', bar: 'bg-idea-bar', icon: 'bulb' },
+  'Manager approved': { badge: 'bg-manager text-manager-text border-manager-line', bar: 'bg-manager-bar', icon: 'userCheck' },
+  'Committee approved': { badge: 'bg-committee text-committee-text border-committee-line', bar: 'bg-committee-bar', icon: 'users' },
+  'In development': { badge: 'bg-development text-development-text border-development-line', bar: 'bg-development-bar', icon: 'tools' },
+  Testing: { badge: 'bg-testing text-testing-text border-testing-line', bar: 'bg-testing-bar', icon: 'flask' },
+  'In use': { badge: 'bg-in-use text-in-use-text border-in-use-line', bar: 'bg-in-use-bar', icon: 'check' },
+  [REJECTED]: { badge: 'bg-rejected text-rejected-text border-rejected-line', bar: 'bg-rejected-bar', icon: 'warning' },
+}
+
 export const FIRST_STATUS = 'Idea'
 export const IN_USE = 'In use'
 

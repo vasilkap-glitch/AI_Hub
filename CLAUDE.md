@@ -176,7 +176,7 @@ Where an older decision below disagrees, this section is the one that is valid.
 - For managers and higher (`ManagerRoute`, "Dashboard" link next to "Review"); the real protection is the `use_cases_select_manager` policy. Built with the `new-dashboard-card` skill (`.claude/skills/new-dashboard-card/SKILL.md`).
 - `DashboardPage` loads `use_cases` (`status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)`) and the departments (`loadDepartments`) once; every card is computed in the browser by the pure functions in `src/lib/dashboard.js`. Loading, error (`friendlyError` + "Try again") and empty ("No use cases yet") are handled. No database change.
 - Total hours saved per week: the sum of `hours_saved_per_week` for status In use only, as one big number.
-- Use cases per status: the count for each of the seven `STATUSES`, with `StatusBadge` and a bar; a status with no records shows 0.
+- Use cases per status: the count for each of the seven `STATUSES`, with `StatusBadge` and a bar in the color of the status; a status with no records shows 0.
 - Hours per week by department: a real table with every department (also with 0 h; the department of a use case comes from its area), a bar (gray = all statuses, red = the part in use), and the columns "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
 - Most used AI tools: the count per `ai_tool` (all statuses; "Other" is one group), most used first, ties in `AI_TOOLS` order; a tool with no records shows 0.
 
@@ -237,7 +237,7 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - Text: `heading` #FFFFFF for headings and values (every h1, h2, h3 and card title sets it explicitly), `body` #DEDEDE for supporting text. `bar` #959595 only for borders, bars and small decorations, never for text.
 - Brand red `brand` #CC0000 (`brand-bright` #E01010, `brand-deep` #B00000) is **never a text color**: only buttons, the active menu tab, lines, glows and bars. Red-toned text uses `accent` #FF8A8A, which is also the focus ring.
 - Shared classes in `src/index.css`: `card` (red glow), `card-gray`, `table-card`, `glass-card` (login and sign-up), `manager-comment`, `field`, `link`, `btn` with `btn-primary`, `btn-secondary`, `btn-delete-outline`, `btn-delete`, `btn-sm`. Buttons and inputs use the constants in `FormField.jsx`.
-- `StatusBadge` always shows an icon and the text: In use green with a check, Rejected red with a warning sign, every other status gray with a clock. Icons are inline SVG in `src/components/icons.jsx`, no icon package.
+- `StatusBadge` always shows an icon and the text: every status has its own color and icon. `STATUS_STYLES` in `src/lib/statuses.js` is the only place that decides badge, bar and icon; the colors are tokens in `src/index.css`. Icons are inline SVG in `src/components/icons.jsx`, no icon package.
 - Fonts: Space Grotesk (`font-display`) for headings and big numbers, Inter (`font-sans`) for everything else.
 - Logo `public/transability_icon.svg` (red on dark); the name TRANS·ABILITY is HTML text. Motto: "From scattered to clear."
 - Login and sign-up use `AuthLayout` (red glow at the top, brand first, the thin radar behind the glass card). With `prefers-reduced-motion` there is no animation or transition anywhere.
