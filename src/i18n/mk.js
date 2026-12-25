@@ -48,10 +48,11 @@ export default {
   'tool.other': '',
   'tool.otherNamed': '',
 
-  // Header menu; the first three are also the titles of the pages
+  // Header menu; the first four are also the titles of the pages
   'nav.myUseCases': '',
   'nav.review': '',
   'nav.dashboard': '',
+  'nav.managers': '',
   'nav.label': '',
   'nav.logOut': '',
 
@@ -136,21 +137,25 @@ export default {
   'myUseCases.loading': '',
   'myUseCases.columnActions': '',
   'myUseCases.editLabel': '',
-  'myUseCases.deleteLabel': '',
   'myUseCases.emptyHint': '',
   'myUseCases.lockedNote': '',
+  'myUseCases.lockedNoteStaff': '',
   'myUseCases.added': '',
   'myUseCases.saved': '',
   'myUseCases.savedWithComment': '',
-  'myUseCases.deleted': '',
   'myUseCases.editLocked': '',
   'myUseCases.notFound': '',
   'myUseCases.commentNotSaved': '',
-  'myUseCases.deleteTitle': '',
-  'myUseCases.deleteConfirm': '',
-  'myUseCases.deleteText': '',
-  'myUseCases.deleteTextWithComments': '',
   'myUseCases.deleteClosed': '',
+
+  // Deleting a use case: on My use cases and on Review
+  'deleteUseCase.label': '',
+  'deleteUseCase.done': '',
+  'deleteUseCase.title': '',
+  'deleteUseCase.confirm': '',
+  'deleteUseCase.text': '',
+  'deleteUseCase.textWithComments': '',
+  'deleteUseCase.textPastIdea': '',
 
   // Use case form
   'form.editTitle': '',
@@ -217,6 +222,7 @@ export default {
   'review.oldCommentNotKept': '',
   'review.commentNotChanged': '',
   'review.commentAndStatusNotChanged': '',
+  'review.deleteNotFound': '',
 
   // Dashboard
   'dashboard.subtitle': '',
@@ -231,6 +237,19 @@ export default {
   'dashboard.total': '',
   'dashboard.unknownDepartment': '',
   'dashboard.tools': '',
+
+  // Managers (admin only)
+  'managers.subtitle': '',
+  'managers.loading': '',
+  'managers.emptyTitle': '',
+  'managers.emptyText': '',
+  'managers.assigned': '',
+  'managers.removed': '',
+  'managers.changedMeanwhile': '',
+  'managers.removeTitle': '',
+  'managers.removeText': '',
+  'managers.removeConfirm': '',
+  'managers.removing': '',
 
   // Errors from the server or the network. {action} is one of the "action." texts below.
   'error.offline': '',
@@ -247,4 +266,6 @@ export default {
   'action.changeUseCase': '',
   'action.deleteUseCase': '',
   'action.saveComment': '',
+  'action.loadManagers': '',
+  'action.changeAssignment': '',
 }

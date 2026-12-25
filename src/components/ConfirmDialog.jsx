@@ -4,7 +4,8 @@ import { ErrorMessage, secondaryButtonClass } from './FormField'
 import { TrashIcon } from './icons'
 
 // Simple "are you sure?" dialog. Escape or Cancel closes it.
-export default function ConfirmDialog({ title, children, confirmLabel, busy, error, onConfirm, onCancel }) {
+// busyLabel: text of the button while the request runs; without it "Deleting…".
+export default function ConfirmDialog({ title, children, confirmLabel, busyLabel, busy, error, onConfirm, onCancel }) {
   const { t } = useT()
   const cancelRef = useRef(null)
 
@@ -45,7 +46,7 @@ export default function ConfirmDialog({ title, children, confirmLabel, busy, err
             className="btn btn-delete"
           >
             <TrashIcon className="h-4 w-4" />
-            {busy ? t('confirm.deleting') : confirmLabel}
+            {busy ? (busyLabel ?? t('confirm.deleting')) : confirmLabel}
           </button>
         </div>
       </div>

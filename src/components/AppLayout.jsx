@@ -29,7 +29,7 @@ export default function AppLayout() {
           {/* Between the name and the tabs; hidden while the tabs are on their own row below the name. */}
           <span aria-hidden="true" className="hidden h-7 w-px shrink-0 bg-field-line sm:block" />
 
-          <nav aria-label={t('nav.label')} className="order-3 flex w-full gap-2 sm:order-none sm:w-auto">
+          <nav aria-label={t('nav.label')} className="order-3 flex w-full flex-wrap gap-2 sm:order-none sm:w-auto">
             <NavLink to="/my-use-cases" className={navClass}>
               {t('nav.myUseCases')}
             </NavLink>
@@ -42,6 +42,11 @@ export default function AppLayout() {
                   {t('nav.dashboard')}
                 </NavLink>
               </>
+            )}
+            {hasRole(profile, 'admin') && (
+              <NavLink to="/admin/managers" className={navClass}>
+                {t('nav.managers')}
+              </NavLink>
             )}
           </nav>
 

@@ -98,7 +98,7 @@ begin
   -- The sign-up trigger creates the profiles. These users have no
   -- password and cannot log in.
   insert into auth.users (id, aud, role, email, raw_user_meta_data)
-  select x.id, 'authenticated', 'authenticated', x.id || '@example.invalid', jsonb_build_object('full_name', x.name)
+  select x.id, 'authenticated', 'authenticated', x.id || '@wurth.com.mk', jsonb_build_object('full_name', x.name)
   from (values (v_ana, 'Ana test'), (v_bojan, 'Bojan test'), (v_manager, 'Demo Manager')) as x (id, name);
 
   update public.profiles set role = 'manager' where id = v_manager;

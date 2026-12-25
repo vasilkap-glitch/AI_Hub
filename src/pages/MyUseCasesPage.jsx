@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
+import { hasRole, useAuth } from '../lib/auth'
 import { COMMENT_COLUMNS, formatAiTool, formatHours, friendlyError } from '../lib/useCases'
 import { formatArea, loadDepartments } from '../lib/areas'
 import { addComment, appendComment } from '../lib/comments'
-import { FIRST_STATUS, canAuthorDelete, isContentLocked, statusLabel } from '../lib/statuses'
+import { FIRST_STATUS, canDelete, isContentLocked, statusLabel } from '../lib/statuses'
 import { ErrorMessage, primaryButtonClass } from '../components/FormField'
 import UseCaseForm from '../components/UseCaseForm'
 import StatusBadge from '../components/StatusBadge'
-import ConfirmDialog from '../components/ConfirmDialog'
+import { DeleteButton, DeleteDialog } from '../components/DeleteUseCase'
 import ProblemPreview from '../components/ProblemPreview'
 import CommentThread from '../components/CommentThread'
 
-const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, use_case_comments(${COMMENT_COLUMNS})`
+const COLUMNS = `id, user_id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, use_case_comments(${COMMENT_COLUMNS})`
 
 // "My use cases": the logged-in user's own use cases, plus the form to add or edit one.
 export default function MyUseCasesPage() {
@@ -129,27 +129,29 @@ export default function MyUseCasesPage() {
   async function handleDelete() {
     setDeleting(true)
     setDeleteError('')
-    const { data, error } = await supabase
-      .from('use_cases')
-      .delete()
-      .eq('id', toDelete.id)
-      .eq('user_id', user.id)
-      .eq('status', FIRST_STATUS)
-      .select('id')
+    // Reviewer and admin may delete in any status; an author only while it is Idea.
+    const anyStatus = hasRole(profile, 'reviewer')
+    let query = supabase.from('use_cases').delete().eq('id', toDelete.id)
+    if (!anyStatus) query = query.eq('user_id', user.id).eq('status', FIRST_STATUS)
+    const { data, error } = await query.select('id')
     setDeleting(false)
     if (error) {
       setDeleteError(friendlyError(error, t('action.deleteUseCase'), t))
       return
     }
     if (data.length === 0) {
-      // The status was changed after this page was loaded.
-      setDeleteError(t('myUseCases.deleteClosed', { status: statusLabel(FIRST_STATUS, t) }))
+      // Author: the status was changed after this page was loaded. Reviewer and admin: it is already gone.
+      setDeleteError(
+        anyStatus
+          ? t('myUseCases.notFound')
+          : t('myUseCases.deleteClosed', { status: statusLabel(FIRST_STATUS, t) }),
+      )
       loadUseCases()
       return
     }
     if (editing && editing !== 'new' && editing.id === toDelete.id) setEditing(null)
     setToDelete(null)
-    setNotice(t('myUseCases.deleted'))
+    setNotice(t('deleteUseCase.done'))
     loadUseCases()
   }
 
@@ -160,8 +162,6 @@ export default function MyUseCasesPage() {
 
   // While an existing use case is being edited, hide it from the list below the form.
   const visibleItems = editing && editing !== 'new' ? items.filter((item) => item.id !== editing.id) : items
-
-  const deleteName = <span className="font-semibold text-heading">{toDelete?.title}</span>
 
   return (
     <div ref={topRef} className="scroll-mt-4 space-y-6">
@@ -216,24 +216,17 @@ export default function MyUseCasesPage() {
       ) : items.length === 0 ? (
         <EmptyState />
       ) : visibleItems.length === 0 ? null : (
-        <UseCaseList items={visibleItems} onEdit={openForm} onDelete={setToDelete} onSaveComment={saveComment} />
+        <UseCaseList items={visibleItems} profile={profile} onEdit={openForm} onDelete={setToDelete} onSaveComment={saveComment} />
       )}
 
       {toDelete && (
-        <ConfirmDialog
-          title={t('myUseCases.deleteTitle')}
-          confirmLabel={t('myUseCases.deleteConfirm')}
+        <DeleteDialog
+          item={toDelete}
           busy={deleting}
           error={deleteError}
           onConfirm={handleDelete}
           onCancel={cancelDelete}
-        >
-          <p>
-            {toDelete.use_case_comments?.length > 0
-              ? t('myUseCases.deleteTextWithComments', { title: deleteName })
-              : t('myUseCases.deleteText', { title: deleteName })}
-          </p>
-        </ConfirmDialog>
+        />
       )}
     </div>
   )
@@ -253,20 +246,22 @@ function EmptyState() {
   )
 }
 
-// Shown instead of "Edit" and "Delete" once the status is not Idea; the database refuses the change either way.
-function LockedNote({ item }) {
+// Shown once the status is not Idea: nobody can edit then, and only reviewer and admin can still delete.
+function LockedNote({ item, profile }) {
   const { t } = useT()
   if (!isContentLocked(item)) return null
   return (
     <p className="mb-2 text-xs text-body">
-      {t('myUseCases.lockedNote', { status: statusLabel(item.status, t) })}
+      {canDelete(item, profile)
+        ? t('myUseCases.lockedNoteStaff', { status: statusLabel(item.status, t) })
+        : t('myUseCases.lockedNote', { status: statusLabel(item.status, t) })}
     </p>
   )
 }
 
-function RowActions({ item, onEdit, onDelete }) {
+function RowActions({ item, profile, onEdit, onDelete }) {
   const { t } = useT()
-  if (isContentLocked(item) && !canAuthorDelete(item)) return null
+  if (isContentLocked(item) && !canDelete(item, profile)) return null
   return (
     <div className="flex gap-2">
       {!isContentLocked(item) && (
@@ -279,21 +274,12 @@ function RowActions({ item, onEdit, onDelete }) {
           {t('common.edit')}
         </button>
       )}
-      {canAuthorDelete(item) && (
-        <button
-          type="button"
-          onClick={() => onDelete(item)}
-          aria-label={t('myUseCases.deleteLabel', { title: item.title })}
-          className="btn btn-delete-outline btn-sm"
-        >
-          {t('common.delete')}
-        </button>
-      )}
+      {canDelete(item, profile) && <DeleteButton item={item} onDelete={onDelete} />}
     </div>
   )
 }
 
-function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
+function UseCaseList({ items, profile, onEdit, onDelete, onSaveComment }) {
   const { t } = useT()
   return (
     <>
@@ -325,12 +311,12 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
                   <StatusBadge status={item.status} />
                 </td>
                 <td className="px-4 py-3">
-                  <RowActions item={item} onEdit={onEdit} onDelete={onDelete} />
+                  <RowActions item={item} profile={profile} onEdit={onEdit} onDelete={onDelete} />
                 </td>
               </tr>
               <tr>
                 <td colSpan={5} className="px-4 pb-4">
-                  <LockedNote item={item} />
+                  <LockedNote item={item} profile={profile} />
                   <CommentThread item={item} onSave={onSaveComment} />
                 </td>
               </tr>
@@ -359,10 +345,10 @@ function UseCaseList({ items, onEdit, onDelete, onSaveComment }) {
               </div>
             </dl>
             <div className="mt-3 empty:hidden">
-              <RowActions item={item} onEdit={onEdit} onDelete={onDelete} />
+              <RowActions item={item} profile={profile} onEdit={onEdit} onDelete={onDelete} />
             </div>
             <div className="mt-4 border-t border-line pt-3">
-              <LockedNote item={item} />
+              <LockedNote item={item} profile={profile} />
               <CommentThread item={item} onSave={onSaveComment} />
             </div>
           </li>
