@@ -83,6 +83,10 @@ export default {
   'login.noAccount': '',
   'login.forgot': '',
   'login.passwordChanged': '',
+  'login.notConfirmed': '',
+  'login.resend': '',
+  'login.resent': '',
+  'login.linkExpired': '',
 
   // Forgot password
   'forgot.title': '',
@@ -116,11 +120,15 @@ export default {
   'signup.areasFailed': '',
   'signup.areasFailedHelp': '',
   'signup.busy': '',
-  'signup.created': '',
   'signup.haveAccount': '',
   'signup.nameMissing': '',
   'signup.areaMissing': '',
   'signup.passwordShort': '',
+  'signup.wrongDomain': '',
+  'signup.alreadyRegistered': '',
+  'signup.failed': '',
+  'signup.checkEmail': '',
+  'signup.checkEmailText': '',
 
   // My use cases
   'myUseCases.subtitle': '',

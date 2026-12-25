@@ -6,8 +6,22 @@ import { loadDepartments } from '../lib/areas'
 import AreaSelect from '../components/AreaSelect'
 import AuthHeading from '../components/AuthHeading'
 import AuthLayout from '../components/AuthLayout'
-import FormField, { ErrorMessage, inputClass, primaryButtonClass } from '../components/FormField'
+import FormField, { ErrorMessage, inputClass, primaryButtonClass, successClass } from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
+
+// Only addresses of Würth Macedonia. This check is only for a clear message; the real protection is
+// the trigger enforce_wurth_email_domain in the database, with the same rule.
+const WURTH_EMAIL = /^[^@\s]+@wurth\.com\.mk$/
+
+// The message for a failed sign-up. The technical text from Supabase is never shown: when the database
+// refuses the address, it only says "Database error saving new user".
+function signUpError(error, t) {
+  if (error.name === 'AuthRetryableFetchError' && !error.status) return t('error.offline')
+  if (error.status === 429) return t('forgot.tooMany')
+  if (error.code === 'user_already_exists') return t('signup.alreadyRegistered')
+  if (error.code === 'weak_password') return t('reset.weakPassword')
+  return t('signup.failed')
+}
 
 export default function SignupPage() {
   const { t } = useT()
@@ -18,8 +32,9 @@ export default function SignupPage() {
   const [areaId, setAreaId] = useState('')
   const [departments, setDepartments] = useState([])
   const [areaStatus, setAreaStatus] = useState('loading') // loading | ready | error
+  const [emailError, setEmailError] = useState('')
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
+  const [sentTo, setSentTo] = useState('') // the address that must be confirmed; shows "Check your email"
   const [busy, setBusy] = useState(false)
 
   // Departments and areas are readable by signed-out visitors (RLS policies departments_select_all
@@ -38,26 +53,49 @@ export default function SignupPage() {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
-    setInfo('')
+    setEmailError('')
 
+    const address = email.trim().toLowerCase()
+    if (!WURTH_EMAIL.test(address)) return setEmailError(t('signup.wrongDomain'))
     if (!fullName.trim()) return setError(t('signup.nameMissing'))
     if (!areaId) return setError(t('signup.areaMissing'))
     if (password.length < 6) return setError(t('signup.passwordShort'))
 
     setBusy(true)
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
+      email: address,
       password,
-      options: { data: { full_name: fullName.trim(), area_id: areaId } },
+      options: {
+        data: { full_name: fullName.trim(), area_id: areaId },
+        emailRedirectTo: `${window.location.origin}/login`,
+      },
     })
     setBusy(false)
 
-    if (error) return setError(error.message)
-    if (data.session) {
-      navigate('/my-use-cases', { replace: true })
-    } else {
-      setInfo(t('signup.created'))
-    }
+    if (error) return setError(signUpError(error, t))
+    // With "Confirm email" off in Supabase the user is logged in at once. With it on there is no session.
+    // An address that already has an account gets the same answer, only without identities: it is not
+    // treated differently, so the page never reveals who has an account.
+    if (data.session) return navigate('/my-use-cases', { replace: true })
+    setSentTo(address)
+  }
+
+  if (sentTo) {
+    return (
+      <AuthLayout>
+        <div className="glass-card p-5 shadow-2xl sm:p-6">
+          <AuthHeading title={t('signup.checkEmail')} />
+          <p role="status" className={`${successClass} mt-4 wrap-anywhere`}>
+            {t('signup.checkEmailText', { email: sentTo })}
+          </p>
+          <p className="mt-3 text-sm text-body">
+            <Link to="/login" className="link">
+              {t('common.backToLogin')}
+            </Link>
+          </p>
+        </div>
+      </AuthLayout>
+    )
   }
 
   return (
@@ -76,7 +114,7 @@ export default function SignupPage() {
               className={inputClass}
             />
           </FormField>
-          <FormField label={t('common.email')} htmlFor="email">
+          <FormField label={t('common.email')} htmlFor="email" error={emailError}>
             <input
               id="email"
               type="email"
@@ -84,6 +122,8 @@ export default function SignupPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? 'email-error' : undefined}
               className={inputClass}
             />
           </FormField>
@@ -118,11 +158,6 @@ export default function SignupPage() {
           <ErrorMessage>
             {error || (areaStatus === 'error' ? t('signup.areasFailedHelp') : '')}
           </ErrorMessage>
-          {info && (
-            <p role="status" className="rounded-lg border border-ok-line bg-ok px-3 py-2 text-sm text-ok-text">
-              {info}
-            </p>
-          )}
           <button type="submit" disabled={busy || areaStatus !== 'ready'} className={`${primaryButtonClass} w-full`}>
             {busy ? t('signup.busy') : t('common.signUp')}
           </button>

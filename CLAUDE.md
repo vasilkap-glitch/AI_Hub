@@ -49,7 +49,8 @@ Academy, Dec 7, 2026).
 │   ├── migrations/         # schema, triggers, RLS policies, departments and areas seed
 │   ├── seed/               # sample_use_cases.sql: fictional sample data for the dashboard;
 │   │                       # backfill_manager_comment_at.sql: one-off dates for old comments
-│   └── tests/              # comments_security.sql (40 tests), status_rules.sql (98), delete_rules.sql (104):
+│   └── tests/              # comments_security.sql (40 tests), status_rules.sql (98), delete_rules.sql (104),
+│                           # email_domain.sql (20):
 │                           # run in the SQL Editor, end with rollback, every row must be PASS
 └── .claude/
     └── skills/<skill-name>/SKILL.md
@@ -124,7 +125,21 @@ Where an older decision below disagrees, this section is the one that is valid.
 - `author_id` points to `auth.users`, not `profiles`, so the API sees only one link between `use_cases` and `profiles` (the Review page uses it for the author name).
 - `supabase/seed/backfill_manager_comment_at.sql` is a one-off script that gave the old demo comments a made-up date. It was run on 2026-12-16.
 
+### Database decisions (2026-12-25, migration `20261225000001_wurth_domain_only.sql`)
+- Registration only with `<name>@wurth.com.mk`. The trigger `enforce_wurth_email_domain` (before insert on `auth.users`) trims and lowercases the address and refuses everything else, also a missing address, subdomains and two @. Error code 23514; the browser gets only "Database error saving new user".
+- It applies to every way of creating a user, also from the Supabase dashboard. Existing users are not checked. A later change of the email address is not checked either (there is no screen for it).
+- `handle_new_user` is unchanged. Test: `supabase/tests/email_domain.sql` (20 tests).
+- The three older test files create fake users with `@example.invalid`, so after this migration they stop with "Registration is open only for @wurth.com.mk addresses" until those addresses are changed.
+
 ## Pages
+
+### Sign up (`/signup`) and confirmation by email
+- The form checks the domain first (`WURTH_EMAIL` in `SignupPage.jsx`, the same rule as the trigger): with another domain the message is under the Email field and no request is sent. The address is sent trimmed and in lower case.
+- The code works with "Confirm email" in Supabase off and on. With a session in the answer the user goes straight to `/my-use-cases`. Without a session the page shows "Check your email". An address that already has an account gets the same screen when confirmation is on (Supabase answers without identities); never treat that answer differently, it would reveal who has an account.
+- Errors go through `signUpError`; the technical text from Supabase is never shown.
+- The confirmation link returns to `<site>/login` (`emailRedirectTo`). Supabase, Authentication > URL Configuration > Redirect URLs must contain `<site>/login`.
+- Login: `email_not_confirmed` shows a message and "Resend confirmation email" (`supabase.auth.resend`; a double click sends one request). The answer is always "sent", except with no connection, `over_request_rate_limit` and `over_email_send_rate_limit`. The last one may be shown here, unlike on Forgot password, because Supabase checks the password first.
+- An expired or used link opens `/login` with `otp_expired` or `access_denied` after # or ?. The page shows a friendly message and removes the error from the address. Mail scanners may open the link first; the address is then already confirmed and the user just logs in.
 
 ### Forgot password (`/forgot-password`) and Reset password (`/reset-password`)
 - Public pages in the look of the login page. The login page links to Forgot password under the password field.
