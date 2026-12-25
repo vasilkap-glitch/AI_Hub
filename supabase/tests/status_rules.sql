@@ -240,7 +240,7 @@ begin
   -- The sign-up trigger creates the profiles. These users have no
   -- password and cannot log in.
   insert into auth.users (id, aud, role, email, raw_user_meta_data)
-  select x.id, 'authenticated', 'authenticated', x.id || '@example.invalid',
+  select x.id, 'authenticated', 'authenticated', x.id || '@wurth.com.mk',
          jsonb_build_object('full_name', x.name, 'area_id', v_area_a1, 'role', x.fake_role)
   from (values
     (v_employee, 'Test employee', null),
@@ -477,7 +477,11 @@ begin
   -- -------------------------------------------------------------------
   -- F. manager_departments: who reads, and nobody writes
   -- -------------------------------------------------------------------
+  -- Only a manager can get a department (migration 20261225000002), so the
+  -- reviewer gets it while still a manager.
+  update public.profiles set role = 'manager'  where id = v_reviewer;
   insert into public.manager_departments (manager_id, department_id) values (v_reviewer, v_dept_b);
+  update public.profiles set role = 'reviewer' where id = v_reviewer;
   select count(*)::text into v_total from public.manager_departments;
 
   perform pg_temp.run_test('F1 Employee reads manager_departments: nothing', 'authenticated', v_employee,
@@ -499,7 +503,7 @@ begin
     format('insert into public.manager_departments (manager_id, department_id) values (%L, %L)', v_manager, v_dept_b), v_refused);
 
   perform pg_temp.run_test('F7 Admin deletes an assignment through the API', 'authenticated', v_admin,
-    format('delete from public.manager_departments where manager_id = %L', v_manager), v_refused);
+    format('delete from public.manager_departments where manager_id = %L', v_manager), '1 row(s)');
 
 
   -- -------------------------------------------------------------------

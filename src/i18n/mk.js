@@ -48,10 +48,11 @@ export default {
   'tool.other': '',
   'tool.otherNamed': '',
 
-  // Header menu; the first three are also the titles of the pages
+  // Header menu; the first four are also the titles of the pages
   'nav.myUseCases': '',
   'nav.review': '',
   'nav.dashboard': '',
+  'nav.managers': '',
   'nav.label': '',
   'nav.logOut': '',
 
@@ -232,6 +233,19 @@ export default {
   'dashboard.unknownDepartment': '',
   'dashboard.tools': '',
 
+  // Managers (admin only)
+  'managers.subtitle': '',
+  'managers.loading': '',
+  'managers.emptyTitle': '',
+  'managers.emptyText': '',
+  'managers.assigned': '',
+  'managers.removed': '',
+  'managers.changedMeanwhile': '',
+  'managers.removeTitle': '',
+  'managers.removeText': '',
+  'managers.removeConfirm': '',
+  'managers.removing': '',
+
   // Errors from the server or the network. {action} is one of the "action." texts below.
   'error.offline': '',
   'error.sessionExpired': '',
@@ -247,4 +261,6 @@ export default {
   'action.changeUseCase': '',
   'action.deleteUseCase': '',
   'action.saveComment': '',
+  'action.loadManagers': '',
+  'action.changeAssignment': '',
 }

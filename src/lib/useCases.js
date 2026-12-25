@@ -2,7 +2,7 @@
 // The allowed values must match the CHECK constraints in supabase/migrations.
 // The statuses are in statuses.js. Functions that return text for the user take t from useT().
 
-export const AI_TOOLS = ['ChatGPT', 'Claude', 'Copilot', 'Gemini', 'Other']
+export const AI_TOOLS = ['ChatGPT', 'Claude', 'Copilot', 'Gemini', 'Würth GPT', 'Other']
 
 // Max length of the tool name typed when ai_tool = 'Other' (also checked in the database).
 export const MAX_OTHER_TOOL_LENGTH = 50

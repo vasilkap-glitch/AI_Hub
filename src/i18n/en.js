@@ -50,10 +50,11 @@ export default {
   'tool.other': 'Other',
   'tool.otherNamed': 'Other: {name}',
 
-  // Header menu; the first three are also the titles of the pages
+  // Header menu; the first four are also the titles of the pages
   'nav.myUseCases': 'My use cases',
   'nav.review': 'Review',
   'nav.dashboard': 'Dashboard',
+  'nav.managers': 'Managers',
   'nav.label': 'Main',
   'nav.logOut': 'Log out',
 
@@ -234,6 +235,19 @@ export default {
   'dashboard.unknownDepartment': 'Unknown department',
   'dashboard.tools': 'Most used AI tools',
 
+  // Managers (admin only)
+  'managers.subtitle': 'Choose which departments each manager is responsible for. Every change is saved right away.',
+  'managers.loading': 'Loading managers…',
+  'managers.emptyTitle': 'No managers yet',
+  'managers.emptyText': 'No user has the role Manager. Roles are assigned in the Supabase SQL Editor. After that, the managers appear here.',
+  'managers.assigned': '{department} was assigned to {name}.',
+  'managers.removed': '{department} was removed from {name}.',
+  'managers.changedMeanwhile': 'Nothing was changed: this manager or this assignment has changed in the meantime, or you are not allowed to change it. Reload the page.',
+  'managers.removeTitle': 'Remove this department?',
+  'managers.removeText': '{name} will no longer be able to review use cases from {department}. You can assign the department again later.',
+  'managers.removeConfirm': 'Yes, remove',
+  'managers.removing': 'Removing…',
+
   // Errors from the server or the network. {action} is one of the "action." texts below.
   'error.offline': 'Could not reach the server. Check your internet connection and try again.',
   'error.sessionExpired': 'Your session has expired. Please log out and log in again.',
@@ -249,4 +263,6 @@ export default {
   'action.changeUseCase': 'change this use case',
   'action.deleteUseCase': 'delete this use case',
   'action.saveComment': 'save this comment',
+  'action.loadManagers': 'load the managers',
+  'action.changeAssignment': 'change this assignment',
 }

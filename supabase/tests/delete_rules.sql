@@ -164,7 +164,7 @@ begin
   -- The sign-up trigger creates the profiles. These users have no
   -- password and cannot log in.
   insert into auth.users (id, aud, role, email, raw_user_meta_data)
-  select x.id, 'authenticated', 'authenticated', x.id || '@example.invalid',
+  select x.id, 'authenticated', 'authenticated', x.id || '@wurth.com.mk',
          jsonb_build_object('full_name', x.name, 'area_id', v_area_a1)
   from (values
     (v_employee,  'Test employee'),

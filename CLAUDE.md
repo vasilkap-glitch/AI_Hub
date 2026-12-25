@@ -38,11 +38,12 @@ Academy, Dec 7, 2026).
 │   ├── lib/useCases.js     # AI_TOOLS, formatHours, formatDateTime, friendlyError (readable error messages)
 │   ├── lib/comments.js     # addComment (insert into use_case_comments), appendComment, splitComments
 │   ├── lib/dashboard.js    # pure functions behind the dashboard cards
+│   ├── lib/managerAssignments.js  # loads, adds and deletes rows in manager_departments (admin only)
 │   ├── components/         # AuthLayout, AuthHeading, AppLayout, Footer, Radar, FormField, ProtectedRoute,
-│   │                       # ManagerRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
+│   │                       # ManagerRoute, AdminRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
 │   │                       # CommentThread, ManagerComment, PasswordInput, AreaSelect, icons (inline SVG), ...
 │   ├── components/dashboard/  # one component per dashboard card
-│   └── pages/              # LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage, MyUseCasesPage, ReviewPage, DashboardPage
+│   └── pages/              # LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage, MyUseCasesPage, ReviewPage, DashboardPage, ManagersPage
 ├── scripts/
 │   └── check-i18n.mjs      # npm run check:i18n: missing, unused and duplicate translation keys
 ├── supabase/
@@ -50,7 +51,7 @@ Academy, Dec 7, 2026).
 │   ├── seed/               # sample_use_cases.sql: fictional sample data for the dashboard;
 │   │                       # backfill_manager_comment_at.sql: one-off dates for old comments
 │   └── tests/              # comments_security.sql (40 tests), status_rules.sql (98), delete_rules.sql (104),
-│                           # email_domain.sql (20):
+│                           # email_domain.sql (20), manager_assignment.sql (46):
 │                           # run in the SQL Editor, end with rollback, every row must be PASS
 └── .claude/
     └── skills/<skill-name>/SKILL.md
@@ -70,14 +71,14 @@ Columns may be added, never renamed. One exception, approved by Vasilka on 2026-
 - **use_case_comments**: `id`, `use_case_id` (→ `use_cases`, delete cascade), `author_id` (→ `auth.users`, set null), `author_name`, `author_role`, `body`, `created_at`
 
 Allowed values:
-- `ai_tool`: ChatGPT, Claude, Copilot, Gemini, Other
+- `ai_tool`: ChatGPT, Claude, Copilot, Gemini, Würth GPT (with ü, U+00FC), Other
 - `ai_tool_other`: the tool's name, required when `ai_tool` = Other (trimmed, 1-50 characters), NULL for every other tool (check `use_cases_ai_tool_other_check`)
 - `status`: Idea, Manager approved, Committee approved, In development, Testing, In use (the flow, in this order), plus Rejected, possible at any step (default Idea)
 
 ### Current model (2026-12-24, migration `20261224000001_departments_areas.sql`)
 Where an older decision below disagrees, this section is the one that is valid.
 - **Two levels:** users and use cases are attached to an **area**; the department comes from the area. Names are in `name_en` and `name_mk`; the app shows `name_en` until the translation phase.
-- **Four roles by rank:** employee < manager < reviewer < admin; a higher role has all the rights of the lower ones. Every sign-up is `employee`. Roles and `manager_departments` are changed only in the SQL Editor.
+- **Four roles by rank:** employee < manager < reviewer < admin; a higher role has all the rights of the lower ones. Every sign-up is `employee`. Roles are changed only in the SQL Editor; `manager_departments` is changed by an admin on the Managers page.
 - **Helper functions** (security definer, no access for `anon`): `is_manager()` = manager **or higher**, `is_reviewer()` = reviewer or admin, `is_admin()`, `manages_area(area)` = the user is responsible for the department of that area (it does not check the role).
 - **Who changes the status** (trigger `protect_use_case_fields`; the policy `use_cases_update_manager` lets every manager or higher reach every row and the trigger decides):
   - reviewer and admin: any of the seven values, any department;
@@ -95,7 +96,7 @@ Where an older decision below disagrees, this section is the one that is valid.
 - A comment on every status change is required by the Review page, not by the database.
 - `use_case_comments.author_role` allows all four roles.
 - Reading: `departments` and `areas` by everyone, also signed out. `manager_departments`: own rows; reviewer and admin all rows. `profiles`, `use_cases` and `use_case_comments`: own rows; manager or higher all rows. (Visibility for employees changes in phase 4.)
-- `manager_departments` has no write access through the API.
+- `manager_departments`: only an admin may insert and delete through the API, see "Database decisions (2026-12-25, manager assignment)".
 
 ### Database decisions (approved 2026-12-14)
 - Migrations: `20261214000001_init_schema.sql` (tables, triggers, RLS, grants) and `20261214000002_seed_departments.sql`.
@@ -129,7 +130,15 @@ Where an older decision below disagrees, this section is the one that is valid.
 - Registration only with `<name>@wurth.com.mk`. The trigger `enforce_wurth_email_domain` (before insert on `auth.users`) trims and lowercases the address and refuses everything else, also a missing address, subdomains and two @. Error code 23514; the browser gets only "Database error saving new user".
 - It applies to every way of creating a user, also from the Supabase dashboard. Existing users are not checked. A later change of the email address is not checked either (there is no screen for it).
 - `handle_new_user` is unchanged. Test: `supabase/tests/email_domain.sql` (20 tests).
-- The three older test files create fake users with `@example.invalid`, so after this migration they stop with "Registration is open only for @wurth.com.mk addresses" until those addresses are changed.
+- All test files create their fake users with `@wurth.com.mk` addresses, because of this rule.
+
+### Database decisions (2026-12-25, manager assignment, migration `20261225000002_manager_assignment.sql`)
+- `manager_departments`: policies `manager_departments_insert_admin` (admin only, and `assigned_by` must be the admin's own id) and `manager_departments_delete_admin` (admin only). There is no update: an assignment is deleted and added again. A delete that is not allowed gives no error, it deletes 0 rows.
+- The trigger `manager_departments_require_manager` refuses (23514) a user whose role is not exactly `manager`, also in the SQL Editor. Existing rows are not checked. When a role changes later, the rows stay but give no rights, and the Managers page does not show them.
+- No new policy on `profiles`: an admin already reads every profile through `profiles_select_manager`.
+- The area with code `it` is now called "IT and Development" (`name_mk` "ИТ и развој"); its code and id are the same.
+- `use_cases_ai_tool_check` also allows `Würth GPT`. `use_cases_ai_tool_other_check` and `protect_use_case_fields` are unchanged. The migration must be in the database before the new code is deployed, otherwise saving a use case with Würth GPT is refused.
+- Test: `supabase/tests/manager_assignment.sql` (46 tests). In `status_rules.sql` the reviewer gets a department while still a manager, and F7 expects that an admin may delete an assignment.
 
 ## Pages
 
@@ -206,6 +215,12 @@ Where an older decision below disagrees, this section is the one that is valid.
 - Use cases per status: the count for each of the seven `STATUSES`, with `StatusBadge` and a bar in the color of the status; a status with no records shows 0.
 - Hours per week by department: a real table with every department (also with 0 h; the department of a use case comes from its area), a bar (gray = all statuses, red = the part in use), and the columns "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
 - Most used AI tools: the count per `ai_tool` (all statuses; "Other" is one group), most used first, ties in `AI_TOOLS` order; a tool with no records shows 0.
+
+### Managers (`/admin/managers`, built on feature/assign-managers)
+- For admins only (`AdminRoute`, "Managers" link shown only to admins); everyone else goes back to `/my-use-cases`. The real protection is in the database.
+- Lists every user with role Manager by name, each with a checkbox for every department (in `sort_order`). Users get the role in the SQL Editor; without any manager the page says so.
+- Every change is saved right away: checking a box inserts a row, unchecking asks first (`ConfirmDialog`) and then deletes it. A box changes only after the database confirmed it. While a box is being saved it shows "Saving…" and ignores clicks. The result is shown under that manager.
+- `ConfirmDialog` has an optional `busyLabel` ("Removing…"); without it the button says "Deleting…".
 
 ## Local commands
 
