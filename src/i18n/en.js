@@ -85,6 +85,10 @@ export default {
   'login.noAccount': 'No account yet?',
   'login.forgot': 'Forgot password?',
   'login.passwordChanged': 'Your password was changed. You can log in with the new password.',
+  'login.notConfirmed': 'Your email address is not confirmed yet. Check your email and click the link in it.',
+  'login.resend': 'Resend confirmation email',
+  'login.resent': 'The confirmation email was sent. Click the link in it, then log in.',
+  'login.linkExpired': 'This link is no longer valid. If your email address is already confirmed, just log in. If not, log in and request a new confirmation email.',
 
   // Forgot password
   'forgot.title': 'Forgot password',
@@ -118,11 +122,15 @@ export default {
   'signup.areasFailed': 'Could not load areas',
   'signup.areasFailedHelp': 'Areas could not be loaded. Refresh the page.',
   'signup.busy': 'Creating account…',
-  'signup.created': 'Account created. Check your email to confirm it, then log in.',
   'signup.haveAccount': 'Already have an account?',
   'signup.nameMissing': 'Please enter your full name.',
   'signup.areaMissing': 'Please choose your area.',
   'signup.passwordShort': 'The password must have at least 6 characters.',
+  'signup.wrongDomain': 'Registration is open only for Würth Macedonia email addresses (@wurth.com.mk).',
+  'signup.alreadyRegistered': 'This email address is already registered. Log in instead.',
+  'signup.failed': 'The account could not be created. Please try again.',
+  'signup.checkEmail': 'Check your email',
+  'signup.checkEmailText': 'We sent a confirmation email to {email}. Click the link in it before you log in.',
 
   // My use cases
   'myUseCases.subtitle': 'How you use AI at work',

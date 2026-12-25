@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
@@ -6,6 +6,17 @@ import AuthHeading from '../components/AuthHeading'
 import AuthLayout from '../components/AuthLayout'
 import FormField, { ErrorMessage, inputClass, primaryButtonClass, successClass } from '../components/FormField'
 import PasswordInput from '../components/PasswordInput'
+
+// A confirmation link that has expired or was already used comes back here with the error in the address,
+// after # or after ?: /login#error=access_denied&error_code=otp_expired&...
+function hasLinkError({ hash, search }) {
+  return [hash.slice(1), search].some((part) => {
+    const params = new URLSearchParams(part)
+    return [params.get('error'), params.get('error_code')].some(
+      (value) => value === 'otp_expired' || value === 'access_denied',
+    )
+  })
+}
 
 export default function LoginPage() {
   const { t } = useT()
@@ -15,6 +26,38 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  // Read once, when the page opens; then the error is removed from the address, so a refresh does not show it.
+  const [linkExpired] = useState(() => hasLinkError(location))
+  useEffect(() => {
+    if (hasLinkError(location)) navigate('/login', { replace: true, state: location.state })
+  }, [location, navigate])
+
+  // The address that still has to be confirmed. Supabase checks the password first, so only the owner sees this.
+  const [unconfirmed, setUnconfirmed] = useState('')
+  const [resend, setResend] = useState({ busy: false, sent: false, error: '' })
+  const resending = useRef(false) // a double click must not send two emails
+
+  async function handleResend() {
+    if (resending.current) return
+    resending.current = true
+    setResend({ busy: true, sent: false, error: '' })
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: unconfirmed,
+      options: { emailRedirectTo: `${window.location.origin}/login` },
+    })
+    resending.current = false
+
+    // As on "Forgot password?", only no connection and too many requests are shown. The limit on emails
+    // may be shown here, because this user has already typed the right password.
+    let message = ''
+    if (error?.name === 'AuthRetryableFetchError' && !error.status) message = t('error.offline')
+    else if (error?.code === 'over_request_rate_limit' || error?.code === 'over_email_send_rate_limit') {
+      message = t('forgot.tooMany')
+    }
+    setResend({ busy: false, sent: !message, error: message })
+  }
 
   // Browsers do not autofill read-only fields. The fields stay read-only until the user
   // touches the form, so a saved account is offered only after a click or tap, not on page load
@@ -33,9 +76,17 @@ export default function LoginPage() {
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
+    setUnconfirmed('')
+    setResend({ busy: false, sent: false, error: '' })
     setBusy(true)
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    const address = email.trim()
+    const { error } = await supabase.auth.signInWithPassword({ email: address, password })
     setBusy(false)
+    if (error?.code === 'email_not_confirmed') {
+      setError(t('login.notConfirmed'))
+      setUnconfirmed(address)
+      return
+    }
     if (error) {
       setError(error.message === 'Invalid login credentials' ? t('login.wrongCredentials') : error.message)
       return
@@ -89,7 +140,27 @@ export default function LoginPage() {
               {t('login.passwordChanged')}
             </p>
           )}
+          {linkExpired && !error && (
+            <p role="status" className="rounded-lg border border-line bg-field px-3 py-2 text-sm text-body">
+              {t('login.linkExpired')}
+            </p>
+          )}
           <ErrorMessage>{error}</ErrorMessage>
+          {unconfirmed && (
+            <>
+              <ErrorMessage>{resend.error}</ErrorMessage>
+              {resend.sent && (
+                <p role="status" className={successClass}>
+                  {t('login.resent')}
+                </p>
+              )}
+              <p className="text-sm">
+                <button type="button" onClick={handleResend} disabled={resend.busy} className="link">
+                  {resend.busy ? t('forgot.busy') : t('login.resend')}
+                </button>
+              </p>
+            </>
+          )}
           <button type="submit" disabled={busy} className={`${primaryButtonClass} w-full`}>
             {busy ? t('login.busy') : t('common.logIn')}
           </button>
