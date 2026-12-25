@@ -1,13 +1,23 @@
 import { useEffect, useRef } from 'react'
 import { useT } from '../i18n'
-import { ErrorMessage, secondaryButtonClass } from './FormField'
+import { ErrorMessage, primaryButtonClass, secondaryButtonClass } from './FormField'
 import { TrashIcon } from './icons'
 
 // Simple "are you sure?" dialog. Escape or Cancel closes it.
 // busyLabel: text of the button while the request runs; without it "Deleting…".
-export default function ConfirmDialog({ title, children, confirmLabel, busyLabel, busy, error, onConfirm, onCancel }) {
+// destructive={false}: a normal button without the bin icon, for actions that remove nothing.
+export default function ConfirmDialog({ title, children, confirmLabel, busyLabel, destructive = true, busy, error, onConfirm, onCancel }) {
   const { t } = useT()
   const cancelRef = useRef(null)
+  const sending = useRef(false)
+
+  // busy disables the button only after the next render; this also stops a second click before that.
+  async function confirmOnce() {
+    if (sending.current) return
+    sending.current = true
+    await onConfirm()
+    sending.current = false
+  }
 
   useEffect(() => {
     cancelRef.current?.focus()
@@ -41,11 +51,11 @@ export default function ConfirmDialog({ title, children, confirmLabel, busyLabel
           </button>
           <button
             type="button"
-            onClick={onConfirm}
+            onClick={confirmOnce}
             disabled={busy}
-            className="btn btn-delete"
+            className={destructive ? 'btn btn-delete' : primaryButtonClass}
           >
-            <TrashIcon className="h-4 w-4" />
+            {destructive && <TrashIcon className="h-4 w-4" />}
             {busy ? (busyLabel ?? t('confirm.deleting')) : confirmLabel}
           </button>
         </div>

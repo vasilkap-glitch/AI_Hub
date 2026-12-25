@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import PublicOnlyRoute from './components/PublicOnlyRoute'
 import AppLayout from './components/AppLayout'
 import ManagerRoute from './components/ManagerRoute'
+import ReviewerRoute from './components/ReviewerRoute'
 import AdminRoute from './components/AdminRoute'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
@@ -12,6 +13,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import MyUseCasesPage from './pages/MyUseCasesPage'
 import ReviewPage from './pages/ReviewPage'
 import DashboardPage from './pages/DashboardPage'
+import DeletedPage from './pages/DeletedPage'
 import ManagersPage from './pages/ManagersPage'
 
 export default function App() {
@@ -38,6 +40,9 @@ export default function App() {
           <Route element={<ManagerRoute />}>
             <Route path="/review" element={<ReviewPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
+          </Route>
+          <Route element={<ReviewerRoute />}>
+            <Route path="/deleted" element={<DeletedPage />} />
           </Route>
           <Route element={<AdminRoute />}>
             <Route path="/admin/managers" element={<ManagersPage />} />

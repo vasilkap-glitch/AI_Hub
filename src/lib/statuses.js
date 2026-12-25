@@ -49,7 +49,7 @@ export function isContentLocked(useCase) {
 }
 
 // Reviewer and admin may delete any use case, in any status. Everyone else only their own, while the status is Idea.
-// This only decides who sees the button; the database policy use_cases_delete enforces the same rule.
+// This only decides who sees the button; the database trigger protect_use_case_fields enforces the same rule.
 // useCase needs user_id and status; profile is the logged-in user.
 export function canDelete(useCase, profile) {
   if (hasRole(profile, 'reviewer')) return true

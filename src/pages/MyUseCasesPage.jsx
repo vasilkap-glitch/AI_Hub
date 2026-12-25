@@ -46,6 +46,7 @@ export default function MyUseCasesPage() {
       .from('use_cases')
       .select(COLUMNS)
       .eq('user_id', user.id)
+      .is('deleted_at', null) // reviewer and admin may read deleted ones too
       .order('created_at', { ascending: false })
       .order('created_at', { referencedTable: 'use_case_comments', ascending: true })
     if (error) setLoadError(friendlyError(error, t('action.loadMyUseCases'), t))
@@ -92,7 +93,7 @@ export default function MyUseCasesPage() {
     // status and manager_comment are never sent. On insert the database sets status = 'Idea'.
     const { data, error } = isNew
       ? await supabase.from('use_cases').insert({ ...values, user_id: user.id }).select('id')
-      : await supabase.from('use_cases').update(values).eq('id', editing.id).eq('user_id', user.id).select('id')
+      : await supabase.from('use_cases').update(values).eq('id', editing.id).eq('user_id', user.id).is('deleted_at', null).select('id')
 
     if (error || (!isNew && data.length === 0)) {
       setSaving(false)
@@ -131,7 +132,12 @@ export default function MyUseCasesPage() {
     setDeleteError('')
     // Reviewer and admin may delete in any status; an author only while it is Idea.
     const anyStatus = hasRole(profile, 'reviewer')
-    let query = supabase.from('use_cases').delete().eq('id', toDelete.id)
+    // Delete = mark as deleted. The database sets the real time and who did it.
+    let query = supabase
+      .from('use_cases')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', toDelete.id)
+      .is('deleted_at', null)
     if (!anyStatus) query = query.eq('user_id', user.id).eq('status', FIRST_STATUS)
     const { data, error } = await query.select('id')
     setDeleting(false)
