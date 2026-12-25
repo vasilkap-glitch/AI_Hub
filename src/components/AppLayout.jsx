@@ -43,6 +43,11 @@ export default function AppLayout() {
                 </NavLink>
               </>
             )}
+            {hasRole(profile, 'reviewer') && (
+              <NavLink to="/deleted" className={navClass}>
+                {t('nav.deleted')}
+              </NavLink>
+            )}
             {hasRole(profile, 'admin') && (
               <NavLink to="/admin/managers" className={navClass}>
                 {t('nav.managers')}

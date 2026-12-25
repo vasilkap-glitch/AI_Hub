@@ -22,7 +22,10 @@ export default function DashboardPage() {
     setLoading(true)
     setLoadError('')
     const [cases, depts] = await Promise.all([
-      supabase.from('use_cases').select('status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)'),
+      supabase
+        .from('use_cases')
+        .select('status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)')
+        .is('deleted_at', null), // reviewer and admin may read deleted ones too
       loadDepartments(),
     ])
     const error = cases.error || depts.error

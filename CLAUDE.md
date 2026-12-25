@@ -41,17 +41,17 @@ Academy, Dec 7, 2026).
 │   ├── lib/dashboard.js    # pure functions behind the dashboard cards
 │   ├── lib/managerAssignments.js  # loads, adds and deletes rows in manager_departments (admin only)
 │   ├── components/         # AuthLayout, AuthHeading, AppLayout, Footer, Radar, FormField, ProtectedRoute,
-│   │                       # ManagerRoute, AdminRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
+│   │                       # ManagerRoute, ReviewerRoute, AdminRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
 │   │                       # CommentThread, ManagerComment, DeleteUseCase, PasswordInput, AreaSelect, icons (inline SVG), ...
 │   ├── components/dashboard/  # one component per dashboard card
-│   └── pages/              # LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage, MyUseCasesPage, ReviewPage, DashboardPage, ManagersPage
+│   └── pages/              # LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage, MyUseCasesPage, ReviewPage, DashboardPage, DeletedPage, ManagersPage
 ├── scripts/
 │   └── check-i18n.mjs      # npm run check:i18n: missing, unused and duplicate translation keys
 ├── supabase/
 │   ├── migrations/         # schema, triggers, RLS policies, departments and areas seed
 │   ├── seed/               # sample_use_cases.sql: fictional sample data for the dashboard;
 │   │                       # backfill_manager_comment_at.sql: one-off dates for old comments
-│   └── tests/              # comments_security.sql (40 tests), status_rules.sql (98), delete_rules.sql (104),
+│   └── tests/              # comments_security.sql (40 tests), status_rules.sql (98), delete_rules.sql (113), soft_delete.sql (82),
 │                           # email_domain.sql (20), manager_assignment.sql (46):
 │                           # run in the SQL Editor, end with rollback, every row must be PASS
 └── .claude/
@@ -68,7 +68,7 @@ Columns may be added, never renamed. One exception, approved by Vasilka on 2026-
 - **areas** (areas of work inside a department, 14): `id`, `code`, `name_en`, `name_mk`, `short_code`, `sort_order`, `department_id` (→ `departments`), `created_at`
 - **manager_departments** (which manager is responsible for which department): `manager_id` (→ `profiles`), `department_id` (→ `departments`), `assigned_by`, `assigned_at`
 - **profiles**: `id` (→ `auth.users`), `full_name`, `area_id` (→ `areas`, nullable), `role` (`employee` | `manager` | `reviewer` | `admin`, default `employee`), `created_at`
-- **use_cases**: `id`, `user_id` (→ `profiles`), `title`, `problem`, `ai_tool`, `ai_tool_other`, `area_id` (→ `areas`), `hours_saved_per_week`, `status`, `manager_comment`, `manager_comment_at`, `created_at`, `updated_at`
+- **use_cases**: `id`, `user_id` (→ `profiles`), `title`, `problem`, `ai_tool`, `ai_tool_other`, `area_id` (→ `areas`), `hours_saved_per_week`, `status`, `manager_comment`, `manager_comment_at`, `created_at`, `updated_at`, `deleted_at`, `deleted_by` (→ `profiles`, set null)
 - **use_case_comments**: `id`, `use_case_id` (→ `use_cases`, delete cascade), `author_id` (→ `auth.users`, set null), `author_name`, `author_role`, `body`, `created_at`
 
 Allowed values:
@@ -89,11 +89,11 @@ Where an older decision below disagrees, this section is the one that is valid.
 - **`manager_comment`** follows the same people and departments as the status.
 - **Content lock:** `title`, `problem`, `ai_tool`, `ai_tool_other`, `area_id` and `hours_saved_per_week` can be changed only by the author and only while the status is Idea. After that nobody changes them through the API; new information goes through comments. A reviewer or admin who sets the status back to Idea unlocks the content.
 - Content and status / `manager_comment` cannot change in the same update. `id`, `user_id` and `created_at` never change.
-- **Who deletes a use case** (policy `use_cases_delete`, migration `20261224000002_delete_rule.sql`; before it an author could delete in any status):
+- **Who deletes a use case** ("delete" = mark as deleted, trigger `protect_use_case_fields`, see "Database decisions (2026-12-25, soft delete)"):
   - the author, whatever their role: only while the status is Idea;
   - reviewer and admin: any use case, any status, any department (the "Delete" button on My use cases and on Review);
   - a manager who is not the author, and an employee on someone else's use case: never.
-  - A delete that is not allowed gives no error, it deletes 0 rows. The comments are deleted together with the use case. Test: `supabase/tests/delete_rules.sql` (104 tests).
+  - A delete that is not allowed is refused with 42501, or changes 0 rows when the user does not see the use case. The comments stay. Test: `supabase/tests/delete_rules.sql` (113 tests).
 - A comment on every status change is required by the Review page, not by the database.
 - `use_case_comments.author_role` allows all four roles.
 - Reading: `departments` and `areas` by everyone, also signed out. `manager_departments`: own rows; reviewer and admin all rows. `profiles`, `use_cases` and `use_case_comments`: own rows; manager or higher all rows. (Visibility for employees changes in phase 4.)
@@ -123,7 +123,7 @@ Where an older decision below disagrees, this section is the one that is valid.
 - New table `use_case_comments` for the comments. `body` is 1-1000 characters and not only whitespace. There is no limit on the number of comments.
 - The author and the time are locked twice: the column grant lets `authenticated` insert only `use_case_id` and `body` (anything else is refused with 42501), and the `use_case_comments_set_author` trigger fills in `author_id`, `author_name`, `author_role` and `created_at`.
 - `author_name` / `author_role` are copies made when the comment is saved, so an employee sees the manager's name without access to the manager's profile. Later name or role changes do not change old comments.
-- RLS: only the owner of the use case and managers may read and add comments. There is no update or delete grant or policy: nobody edits or deletes a comment through the app. Deleting a use case deletes its comments. `anon` gets nothing.
+- RLS: only the owner of the use case and managers may read and add comments. There is no update or delete grant or policy: nobody edits or deletes a comment through the app. Only a real DELETE in the SQL Editor deletes the comments of a use case. `anon` gets nothing.
 - `author_id` points to `auth.users`, not `profiles`, so the API sees only one link between `use_cases` and `profiles` (the Review page uses it for the author name).
 - `supabase/seed/backfill_manager_comment_at.sql` is a one-off script that gave the old demo comments a made-up date. It was run on 2026-12-16.
 
@@ -140,6 +140,18 @@ Where an older decision below disagrees, this section is the one that is valid.
 - The area with code `it` is now called "IT and Development" (`name_mk` "ИТ и развој"); its code and id are the same.
 - `use_cases_ai_tool_check` also allows `Würth GPT`. `use_cases_ai_tool_other_check` and `protect_use_case_fields` are unchanged. The migration must be in the database before the new code is deployed, otherwise saving a use case with Würth GPT is refused.
 - Test: `supabase/tests/manager_assignment.sql` (46 tests). In `status_rules.sql` the reviewer gets a department while still a manager, and F7 expects that an admin may delete an assignment.
+
+### Database decisions (2026-12-25, soft delete, migration `20261225000003_soft_delete.sql`)
+- A use case is never deleted from the database through the app. "Delete" is an update that sets `deleted_at`; "Restore" sets it back to NULL. "Deleted" is **not** a status: `status` does not change, so a restored use case has the status it had.
+- Who deletes: see "Who deletes a use case". Who restores: only reviewer and admin.
+- The trigger `protect_use_case_fields` sets `deleted_at` (now) and `deleted_by` (the user) and ignores the values from the browser. While a use case is deleted, only the restore is possible: no change of content, status or manager comment. Delete or restore together with another change is refused, and so is a new use case that is already deleted.
+- Reading: a deleted use case and its comments are visible only to reviewer and admin (policies `use_cases_select_reviewer`, `use_case_comments_select_reviewer`), not to the author or a manager. Nobody adds a comment to it.
+- **Every query for lists or numbers must have `.is('deleted_at', null)`**, because reviewer and admin may read the deleted ones too.
+- `use_cases_select_own` lets the author see their own row while `deleted_at = now()`, so only inside the transaction that deletes it. Without it PostgreSQL refuses the author's own delete, because the changed row must also pass the SELECT policies. Do not remove it.
+- `use_cases` has two links to `profiles` (`user_id`, `deleted_by`), so an embedded select must name one: `profiles!use_cases_user_id_fkey(...)` or `profiles!use_cases_deleted_by_fkey(...)`.
+- A real DELETE through the API is not possible for anyone (no grant, no policy). Deleting for good is done by hand in the SQL Editor and also deletes the comments.
+- Run the migration right before the new code is merged: the old code cannot delete and cannot load Review after it, and the new code does not work without it.
+- Test: `supabase/tests/soft_delete.sql` (82 tests).
 
 ## Pages
 
@@ -172,10 +184,10 @@ Where an older decision below disagrees, this section is the one that is valid.
 - One form for new and edit: Title (required, max 200), Problem it solves (required, textarea), AI tool (dropdown of the five allowed values; when "Other" is chosen a required "Which tool?" text field appears right below it, trimmed, max 50; any other tool saves `ai_tool_other` = null), Area (`AreaSelect`: areas grouped by department, pre-selected with the user's own area), Hours saved per week (number, 0 to 168).
 - **Content lock:** "Edit" is shown only while the status is Idea (`isContentLocked`). After that a short note says that editing is closed and new information goes through comments. If the status changes while the form is open, the database refuses the save and the form explains why.
 - **Delete** follows `canDelete(useCase, profile)` in `src/lib/statuses.js`: reviewer and admin in any status, everyone else only while the status is Idea. For them the note then also says that the use case can no longer be deleted; reviewer and admin get the note without that sentence. Editing stays locked for everyone.
-- The delete request of an author also filters by `user_id` and status Idea; the one of a reviewer or admin only by `id`. If an author gets 0 rows back the dialog says "This use case can no longer be deleted: it is already past the Idea status." and the list is loaded again.
+- The delete request is an update of `deleted_at`. It filters by `id` and `deleted_at` is null; the one of an author also by `user_id` and status Idea. If an author gets 0 rows back the dialog says "This use case can no longer be deleted: it is already past the Idea status." and the list is loaded again.
 - The form never sends `status` or `manager_comment`. New rows get `Idea` from the database default; the `protect_use_case_fields` trigger blocks any attempt to change them.
 - Edit and delete also filter by `user_id`; if an edit gets 0 rows back the user sees "not found or not yours". RLS is the real protection.
-- Delete always asks for confirmation first (`DeleteDialog` in `src/components/DeleteUseCase.jsx`, the same on Review). When the status is not Idea, the dialog names the status and says that all comments are deleted too. A double click sends one request.
+- Delete always asks for confirmation first (`DeleteDialog` in `src/components/DeleteUseCase.jsx`, the same on Review). When the status is not Idea, the dialog also names the status. It always says that the use case is kept and that only a reviewer or admin can restore it. A double click sends one request (`ConfirmDialog`).
 - Errors are shown in plain words through `friendlyError()` in `src/lib/useCases.js`.
 - Wide screens (md, 768px and up): table. Narrow screens: one card per use case. While an existing use case is being edited it is hidden from the list below the form, and its comments are part of the edit form.
 - Edit mode has exactly one "Save changes" and one "Cancel", at the very bottom. Order: the fields, the manager comment (read-only), an always visible empty field "Your comment (optional)" (`CommentField`, max 500 characters), the comments (`CommentList`), the buttons. There is no "Add comment" here and no nested form. "Save changes" saves the use case first and then, if the field is not empty, adds the comment to `use_case_comments`; then edit mode closes. If only the use case is saved, edit mode stays open, the message says so and the typed text stays. "Cancel" discards both. The form still never sends `status` or `manager_comment`.
@@ -190,13 +202,13 @@ Where an older decision below disagrees, this section is the one that is valid.
 - `addComment` in `src/lib/comments.js` sends only `use_case_id` and `body` (trimmed). An empty comment is rejected. If saving fails the typed text stays in the field.
 - In "My use cases" the text always goes to the thread, also when the user is a manager. In "Review" see the rules below.
 - In the table the comments are a second row under the use case (one `<tbody>` per use case); on cards they are inside the card.
-- The delete dialog says "together with all its comments" when there are any.
+- The delete dialog says "together with its comments" when there are any.
 
 ### Review (`/review`, built on feature/manager-review)
-- For managers and higher. Lists ALL use cases from all employees, newest first (`created_at desc`). Author, area and department names come through the foreign keys: `profiles(full_name, role)` and `areas(name_en, department_id, departments(name_en))` in the same select.
+- For managers and higher. Lists ALL use cases from all employees, newest first (`created_at desc`). Author, area and department names come through the foreign keys: `profiles!use_cases_user_id_fkey(full_name, role)` and `areas(name_en, department_id, departments(name_en))` in the same select.
 - `reviewRights` in `ReviewPage.jsx` decides what is offered for each use case, following the database trigger. Reviewer and admin: all statuses. Manager: the current status and the allowed next ones, only for ideas of employees in their own departments (`manager_departments`). Otherwise there is a short note instead of the dropdown. Without the right to review there is no "Edit" on the manager comment, and "Add comment" always writes to the thread.
 - Shows Author, Area and department (`formatArea`), Title, a Problem preview (`ProblemPreview`), AI tool (`formatAiTool`), Hours saved per week (`formatHours`), Status (`StatusBadge`) and the manager comment.
-- "Delete" under the status is shown only to reviewer and admin, on every use case; a manager never gets it here. After a delete there is a message at the top and the list is loaded again; on an error the dialog stays open. The policy `use_cases_delete` is the real protection.
+- "Delete" under the status is shown only to reviewer and admin, on every use case; a manager never gets it here. After a delete there is a message at the top and the list is loaded again; on an error the dialog stays open. The trigger `protect_use_case_fields` is the real protection.
 - Two filters above the list: Status (All + the seven statuses) and Department (All + the `departments` table). Filtering happens in the browser on the loaded list. A count says "Showing X of Y"; when nothing matches there is a clear message and a "Clear filters" button.
 - The Review column has only the Status dropdown, without a Save button. Choosing another status opens the comment field under that row and is only a draft until Save. A comment is then required: without it nothing is saved and the message is "Write a comment to change the status." Cancel restores the old status.
 - The single Save stores the comment and the status (if it was changed). If `manager_comment` is NULL the text becomes `manager_comment`, in one update together with the status, so both are saved or none; the update has `.is('manager_comment', null)` so it never overwrites a comment another manager wrote in the meantime. Otherwise the text is added to `use_case_comments`.
@@ -219,11 +231,16 @@ Where an older decision below disagrees, this section is the one that is valid.
 - Hours per week by department: a real table with every department (also with 0 h; the department of a use case comes from its area), a bar (gray = all statuses, red = the part in use), and the columns "In use" (adds up to the total hours card) and "All statuses", plus a Total row.
 - Most used AI tools: the count per `ai_tool` (all statuses; "Other" is one group), most used first, ties in `AI_TOOLS` order; a tool with no records shows 0.
 
+### Deleted (`/deleted`, built on feature/soft-delete)
+- For reviewer and admin (`ReviewerRoute`, "Deleted" link shown only to them); everyone else goes back to `/my-use-cases`.
+- Lists the deleted use cases, last deleted first, as cards on every width: title, author, area, the current status with a "Deleted" label, the problem, who deleted it ("Unknown" when that profile no longer exists) and when, the manager comment and the comments (read-only).
+- "Restore" asks first (`ConfirmDialog` with `destructive={false}`), then shows "Use case restored." and loads the list again. On an error the dialog stays open.
+
 ### Managers (`/admin/managers`, built on feature/assign-managers)
 - For admins only (`AdminRoute`, "Managers" link shown only to admins); everyone else goes back to `/my-use-cases`. The real protection is in the database.
 - Lists every user with role Manager by name, each with a checkbox for every department (in `sort_order`). Users get the role in the SQL Editor; without any manager the page says so.
 - Every change is saved right away: checking a box inserts a row, unchecking asks first (`ConfirmDialog`) and then deletes it. A box changes only after the database confirmed it. While a box is being saved it shows "Saving…" and ignores clicks. The result is shown under that manager.
-- `ConfirmDialog` has an optional `busyLabel` ("Removing…"); without it the button says "Deleting…".
+- `ConfirmDialog` has an optional `busyLabel` ("Removing…"); without it the button says "Deleting…". `destructive={false}` gives a normal button without the bin icon.
 
 ## Local commands
 
@@ -244,7 +261,8 @@ Before `npm run dev`: copy `.env.example` to `.env` and fill in `VITE_SUPABASE_U
 - Enable Row Level Security on every table. No table without RLS and explicit policies.
 - In the app, check roles only with `hasRole(user, role)` ("at least"), and take statuses only from `src/lib/statuses.js`.
 - Hiding a button is not security. Every permission must be enforced by RLS, a trigger or a database function.
-- An employee may read, create, edit and delete only their own use cases; edit and delete only while the status is Idea.
+- An employee may read, create, edit and delete only their own use cases; edit and delete only while the status is Idea. A deleted use case is hidden from them.
+- No use case is ever really deleted through the API. Only reviewer and admin see and restore the deleted ones.
 - Any author may delete their own use case only while the status is Idea. A manager may never delete someone else's. Only reviewer and admin may delete any use case.
 - An employee must never be able to change `status` or `manager_comment`, even on their own rows. Use a trigger or database function; explain the options before writing one.
 - No user may change their own `role`. New profiles always get `employee`. The other roles are set by hand in the Supabase SQL Editor.

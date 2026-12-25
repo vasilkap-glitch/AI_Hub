@@ -31,7 +31,7 @@ export default function MyCard({ useCases, loading }) {
 ```
 
 ## 3. Data rules
-- The page loads `use_cases` once: `.select('status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)')`. Every card is computed from that list in the browser.
+- The page loads `use_cases` once: `.select('status, hours_saved_per_week, ai_tool, area_id, areas(name_en, department_id)').is('deleted_at', null)`, so deleted use cases never count. Every card is computed from that list in the browser.
 - Cards grouped by department also need the departments with no records, so the page loads them once with `loadDepartments()` (`src/lib/areas.js`), as ReviewPage does. The department of a use case is `areas.department_id`. This reads an existing table; it is not a new database object.
 - No new tables, views, functions, policies or migrations. Never touch `supabase/`.
 - For managers and higher, via `ManagerRoute`. That is comfort only; the real protection is the RLS policy `use_cases_select_manager` (`is_manager()`).

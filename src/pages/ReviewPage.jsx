@@ -18,9 +18,10 @@ import ProblemPreview from '../components/ProblemPreview'
 import CommentThread from '../components/CommentThread'
 import { DeleteButton, DeleteDialog } from '../components/DeleteUseCase'
 
-// The author comes through the foreign key use_cases.user_id → profiles; the area and its
+// The author comes through the foreign key use_cases.user_id → profiles, which is named because deleted_by
+// also points to profiles; the area and its
 // department through use_cases.area_id → areas → departments.
-const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, profiles(full_name, role), areas(name_en, department_id, departments(name_en)), use_case_comments(${COMMENT_COLUMNS})`
+const COLUMNS = `id, title, problem, ai_tool, ai_tool_other, area_id, hours_saved_per_week, status, manager_comment, manager_comment_at, created_at, profiles!use_cases_user_id_fkey(full_name, role), areas(name_en, department_id, departments(name_en)), use_case_comments(${COMMENT_COLUMNS})`
 
 const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-body'
 
@@ -71,6 +72,7 @@ export default function ReviewPage() {
       supabase
         .from('use_cases')
         .select(COLUMNS)
+        .is('deleted_at', null) // reviewer and admin may read deleted ones too
         .order('created_at', { ascending: false })
         .order('created_at', { referencedTable: 'use_case_comments', ascending: true }),
       supabase.from('manager_departments').select('department_id').eq('manager_id', userId),
@@ -109,7 +111,7 @@ export default function ReviewPage() {
   }, [])
 
   // Only reviewer and admin get the button (never a manager, also not for their own idea: that is on "My use
-  // cases"). The policy use_cases_delete is the real protection: when it says no, 0 rows come back.
+  // cases"). The trigger protect_use_case_fields is the real protection.
   const mayDelete = (item) => hasRole(profile, 'reviewer') && canDelete(item, profile)
 
   function openDelete(item) {
@@ -126,7 +128,12 @@ export default function ReviewPage() {
   async function handleDelete() {
     setDeleting(true)
     setDeleteError('')
-    const { data, error } = await supabase.from('use_cases').delete().eq('id', toDelete.id).select('id')
+    const { data, error } = await supabase
+      .from('use_cases')
+      .update({ deleted_at: new Date().toISOString() }) // the database sets the real time and who did it
+      .eq('id', toDelete.id)
+      .is('deleted_at', null)
+      .select('id')
     setDeleting(false)
     if (error || data.length === 0) {
       setDeleteError(error ? friendlyError(error, t('action.deleteUseCase'), t) : t('review.deleteNotFound'))
@@ -281,7 +288,7 @@ function authorName(item, t) {
 // Changes one use case. It sends ONLY status and manager_comment; the database trigger blocks
 // anything else. Returns { saved } with the values from the database, or { error }.
 async function updateUseCase(item, changes, t) {
-  let query = supabase.from('use_cases').update(changes).eq('id', item.id)
+  let query = supabase.from('use_cases').update(changes).eq('id', item.id).is('deleted_at', null)
   // Never overwrite a comment that another manager wrote or edited after this page was loaded.
   if ('manager_comment' in changes) {
     query =

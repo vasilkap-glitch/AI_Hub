@@ -48,10 +48,11 @@ export default {
   'tool.other': '',
   'tool.otherNamed': '',
 
-  // Header menu; the first four are also the titles of the pages
+  // Header menu; the first five are also the titles of the pages
   'nav.myUseCases': '',
   'nav.review': '',
   'nav.dashboard': '',
+  'nav.deleted': '',
   'nav.managers': '',
   'nav.label': '',
   'nav.logOut': '',
@@ -238,6 +239,23 @@ export default {
   'dashboard.unknownDepartment': '',
   'dashboard.tools': '',
 
+  // Deleted (reviewer and admin)
+  'deleted.subtitle': '',
+  'deleted.loading': '',
+  'deleted.emptyTitle': '',
+  'deleted.emptyText': '',
+  'deleted.badge': '',
+  'deleted.deletedBy': '',
+  'deleted.unknownUser': '',
+  'deleted.restore': '',
+  'deleted.restoreLabel': '',
+  'deleted.restoreTitle': '',
+  'deleted.restoreText': '',
+  'deleted.restoreConfirm': '',
+  'deleted.restoring': '',
+  'deleted.restored': '',
+  'deleted.notFound': '',
+
   // Managers (admin only)
   'managers.subtitle': '',
   'managers.loading': '',
@@ -265,6 +283,7 @@ export default {
   'action.saveUseCase': '',
   'action.changeUseCase': '',
   'action.deleteUseCase': '',
+  'action.restoreUseCase': '',
   'action.saveComment': '',
   'action.loadManagers': '',
   'action.changeAssignment': '',

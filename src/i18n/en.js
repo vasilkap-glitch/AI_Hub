@@ -50,10 +50,11 @@ export default {
   'tool.other': 'Other',
   'tool.otherNamed': 'Other: {name}',
 
-  // Header menu; the first four are also the titles of the pages
+  // Header menu; the first five are also the titles of the pages
   'nav.myUseCases': 'My use cases',
   'nav.review': 'Review',
   'nav.dashboard': 'Dashboard',
+  'nav.deleted': 'Deleted',
   'nav.managers': 'Managers',
   'nav.label': 'Main',
   'nav.logOut': 'Log out',
@@ -152,12 +153,12 @@ export default {
 
   // Deleting a use case: on My use cases and on Review
   'deleteUseCase.label': 'Delete “{title}”',
-  'deleteUseCase.done': 'Use case deleted.',
+  'deleteUseCase.done': 'Use case deleted. A reviewer or admin can restore it.',
   'deleteUseCase.title': 'Delete this use case?',
   'deleteUseCase.confirm': 'Yes, delete',
-  'deleteUseCase.text': '“{title}” will be deleted permanently. This cannot be undone.',
-  'deleteUseCase.textWithComments': '“{title}” will be deleted permanently, together with all its comments. This cannot be undone.',
-  'deleteUseCase.textPastIdea': '“{title}” has the status “{status}”. It will be deleted permanently, together with all its comments. This cannot be undone.',
+  'deleteUseCase.text': '“{title}” will disappear from the lists. It is kept, and only a reviewer or admin can restore it.',
+  'deleteUseCase.textWithComments': '“{title}” will disappear from the lists, together with its comments. It is kept, and only a reviewer or admin can restore it.',
+  'deleteUseCase.textPastIdea': '“{title}” has the status “{status}”. It will disappear from the lists, together with its comments. It is kept, and only a reviewer or admin can restore it.',
 
   // Use case form
   'form.editTitle': 'Edit use case',
@@ -240,6 +241,23 @@ export default {
   'dashboard.unknownDepartment': 'Unknown department',
   'dashboard.tools': 'Most used AI tools',
 
+  // Deleted (reviewer and admin)
+  'deleted.subtitle': 'Deleted use cases are kept here. Restore one to bring it back with the same status and comments.',
+  'deleted.loading': 'Loading deleted use cases…',
+  'deleted.emptyTitle': 'No deleted use cases',
+  'deleted.emptyText': 'When someone deletes a use case, it appears here and can be restored.',
+  'deleted.badge': 'Deleted',
+  'deleted.deletedBy': 'Deleted by {name}, {date}',
+  'deleted.unknownUser': 'Unknown',
+  'deleted.restore': 'Restore',
+  'deleted.restoreLabel': 'Restore “{title}”',
+  'deleted.restoreTitle': 'Restore this use case?',
+  'deleted.restoreText': '“{title}” will be back in the lists with the status “{status}” and its comments.',
+  'deleted.restoreConfirm': 'Yes, restore',
+  'deleted.restoring': 'Restoring…',
+  'deleted.restored': 'Use case restored.',
+  'deleted.notFound': 'This use case was not found or it is already restored.',
+
   // Managers (admin only)
   'managers.subtitle': 'Choose which departments each manager is responsible for. Every change is saved right away.',
   'managers.loading': 'Loading managers…',
@@ -267,6 +285,7 @@ export default {
   'action.saveUseCase': 'save this use case',
   'action.changeUseCase': 'change this use case',
   'action.deleteUseCase': 'delete this use case',
+  'action.restoreUseCase': 'restore this use case',
   'action.saveComment': 'save this comment',
   'action.loadManagers': 'load the managers',
   'action.changeAssignment': 'change this assignment',

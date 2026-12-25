@@ -1,7 +1,12 @@
 -- =====================================================================
 -- AI Hub: security tests for deleting a use case
 -- Run the whole file in Supabase -> SQL Editor, as postgres, after
--- migration 20261224000002_delete_rule.sql.
+-- migration 20261225000003_soft_delete.sql.
+--
+-- "Delete" is an update that marks the use case (deleted_at), as in the
+-- app. Who may do it did not change with soft delete. Section H checks
+-- that a real DELETE is not possible. The other rules of soft delete
+-- (restore, who sees it, comments) are in soft_delete.sql.
 --
 -- Nothing is saved: everything runs in one transaction that ends with
 -- ROLLBACK, and every single test is also undone right after it runs.
@@ -20,9 +25,10 @@
 --
 -- Result: one table. The first row is the summary, then any FAIL rows,
 -- then the rest; every row must say PASS.
--- '1 row(s)' = deleted. '0 row(s)' = not allowed: row level security
--- hides the row, so the delete finds nothing and gives no error.
--- 'refused (42501)' = no permission on the table at all.
+-- '1 row(s)' = deleted. '0 row(s)' = not allowed: the user does not see
+-- the row, so nothing happens and there is no error.
+-- 'refused (42501)' = not allowed: the user sees the row, but the
+-- trigger refuses, or there is no permission on the table at all.
 -- =====================================================================
 
 begin;
@@ -112,9 +118,11 @@ $$;
 -- Deletes each of the 7 use cases of a group as the given user: 7 tests.
 --   p_allowed: 'Idea' = only the use case with status Idea may be
 --              deleted, 'all' = every one, 'none' = not one
+--   p_denied:  what happens with the others: 'refused (42501)' when the
+--              user sees them, '0 row(s)' when not
 -- ---------------------------------------------------------------------
 
-create function pg_temp.run_group(p_no text, p_who text, p_user uuid, p_grp text, p_allowed text)
+create function pg_temp.run_group(p_no text, p_who text, p_user uuid, p_grp text, p_allowed text, p_denied text default 'refused (42501)')
 returns void
 language plpgsql
 as $$
@@ -125,9 +133,9 @@ begin
     perform pg_temp.run_test(
       format('%s.%s %s, status %s', p_no, r.step, p_who, r.status),
       'authenticated', p_user,
-      format('delete from public.use_cases where id = %L', r.id),
+      format('update public.use_cases set deleted_at = now() where id = %L', r.id),
       case when p_allowed = 'all' or (p_allowed = 'Idea' and r.status = 'Idea')
-           then '1 row(s)' else '0 row(s)' end);
+           then '1 row(s)' else p_denied end);
   end loop;
 end;
 $$;
@@ -210,10 +218,10 @@ begin
   -- A. Employee
   -- -------------------------------------------------------------------
   perform pg_temp.run_group('A1', 'Employee deletes an own use case', v_employee, 'A1', 'Idea');
-  perform pg_temp.run_group('A2', 'Employee deletes a use case of another employee', v_employee, 'employee2', 'none');
+  perform pg_temp.run_group('A2', 'Employee deletes a use case of another employee', v_employee, 'employee2', 'none', '0 row(s)');
 
-  perform pg_temp.run_test('A3 Employee deletes all use cases at once: only the two own Ideas go', 'authenticated', v_employee,
-    $q$delete from public.use_cases where title = 'Delete test'$q$, '2 row(s)');
+  perform pg_temp.run_test('A3 Employee deletes every Idea at once: only the two own Ideas go', 'authenticated', v_employee,
+    $q$update public.use_cases set deleted_at = now() where title = 'Delete test' and status = 'Idea'$q$, '2 row(s)');
 
 
   -- -------------------------------------------------------------------
@@ -245,38 +253,38 @@ begin
   -- E. Visitor: nothing
   -- -------------------------------------------------------------------
   perform pg_temp.run_test('E1 Visitor deletes a use case with status Idea', 'anon', null,
-    format('delete from public.use_cases where id = %L', v_idea_a1), v_refused);
+    format('update public.use_cases set deleted_at = now() where id = %L', v_idea_a1), v_refused);
 
   perform pg_temp.run_test('E2 Visitor deletes a use case with status In use', 'anon', null,
-    format('delete from public.use_cases where id = %L', v_in_use_b1), v_refused);
+    format('update public.use_cases set deleted_at = now() where id = %L', v_in_use_b1), v_refused);
 
   -- E1 is also refused when only the right to read is missing, so the
-  -- right to delete is checked separately.
+  -- right to change rows is checked separately.
   insert into test_results (test, expected, actual) values
-    ('E3 Visitors have no delete right on the table', 'false',
-      has_table_privilege('anon', 'public.use_cases', 'delete')::text);
+    ('E3 Visitors have no update right on the table', 'false',
+      has_table_privilege('anon', 'public.use_cases', 'update')::text);
 
 
   -- -------------------------------------------------------------------
-  -- F. The comments go together with the use case.
+  -- F. The comments stay with the deleted use case.
   --    They are counted as postgres (role none), because after the delete
-  --    the policies would hide leftover comments from the user.
+  --    the policies hide them from the author.
   -- -------------------------------------------------------------------
   for u in
     select * from (values (1, 'Author deletes an own Idea', v_employee, v_idea_a1),
                           (2, 'Reviewer deletes a use case In use', v_reviewer, v_in_use_b1)) as x (n, name, id, case_id)
   loop
-    perform pg_temp.run_test(format('F%s %s: its 2 comments are deleted too', u.n, u.name), 'authenticated', u.id,
+    perform pg_temp.run_test(format('F%s %s: its 2 comments are kept', u.n, u.name), 'authenticated', u.id,
       format($q$do $x$
         begin
           if (select count(*) from public.use_case_comments where use_case_id = %1$L) <> 2 then
             raise exception 'there are not 2 comments before the delete';
           end if;
-          delete from public.use_cases where id = %1$L;
+          update public.use_cases set deleted_at = now() where id = %1$L;
           if not found then raise exception 'use case not deleted'; end if;
           perform set_config('role', 'none', true);
-          if (select count(*) from public.use_case_comments where use_case_id = %1$L) <> 0 then
-            raise exception 'comments left behind';
+          if (select count(*) from public.use_case_comments where use_case_id = %1$L) <> 2 then
+            raise exception 'comments are gone';
           end if;
         end $x$ $q$, u.case_id), 'done');
   end loop;
@@ -289,7 +297,32 @@ begin
   update public.profiles set role = 'employee' where id = v_manager;
 
   perform pg_temp.run_group('G1', 'Former manager deletes an own use case', v_manager, 'manager', 'Idea');
-  perform pg_temp.run_group('G2', 'Former manager deletes a use case of an employee in the former department', v_manager, 'A1', 'none');
+  perform pg_temp.run_group('G2', 'Former manager deletes a use case of an employee in the former department', v_manager, 'A1', 'none', '0 row(s)');
+  update public.profiles set role = 'manager' where id = v_manager;
+
+
+  -- -------------------------------------------------------------------
+  -- H. A real DELETE through the API: nobody, also not where "delete" in
+  --    the app is allowed
+  -- -------------------------------------------------------------------
+  for u in
+    select x.n, x.name, x.id, c.id as case_id
+    from (values (1, 'Employee, own Idea', v_employee, 'A1'), (2, 'Manager, own Idea', v_manager, 'manager'),
+                 (3, 'Reviewer, own Idea', v_reviewer, 'reviewer'), (4, 'Reviewer, Idea of an employee', v_reviewer, 'A1'),
+                 (5, 'Admin, own Idea', v_admin, 'admin'), (6, 'Admin, Idea of an employee', v_admin, 'A1')) as x (n, name, id, grp)
+    join test_cases c on c.grp = x.grp and c.status = 'Idea'
+    order by x.n
+  loop
+    perform pg_temp.run_test(format('H%s Real DELETE: %s', u.n, u.name), 'authenticated', u.id,
+      format('delete from public.use_cases where id = %L', u.case_id), v_refused);
+  end loop;
+
+  perform pg_temp.run_test('H7 Real DELETE: visitor', 'anon', null,
+    format('delete from public.use_cases where id = %L', v_idea_a1), v_refused);
+
+  insert into test_results (test, expected, actual) values
+    ('H8 Logged-in users have no delete right on the table', 'false', has_table_privilege('authenticated', 'public.use_cases', 'delete')::text),
+    ('H9 Visitors have no delete right on the table', 'false', has_table_privilege('anon', 'public.use_cases', 'delete')::text);
 end;
 $$;
 
