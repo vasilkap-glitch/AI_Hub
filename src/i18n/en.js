@@ -139,21 +139,25 @@ export default {
   'myUseCases.loading': 'Loading your use cases…',
   'myUseCases.columnActions': 'Actions',
   'myUseCases.editLabel': 'Edit “{title}”',
-  'myUseCases.deleteLabel': 'Delete “{title}”',
   'myUseCases.emptyHint': 'You have not logged any AI use cases. Press {button} at the top right to add the first one: what problem it solves, which AI tool you use and how many hours it saves you each week.',
   'myUseCases.lockedNote': 'Editing is closed because the status is “{status}”. Add new information as a comment. The use case can no longer be deleted.',
+  'myUseCases.lockedNoteStaff': 'Editing is closed because the status is “{status}”. Add new information as a comment.',
   'myUseCases.added': 'Use case added.',
   'myUseCases.saved': 'Changes saved.',
   'myUseCases.savedWithComment': 'Changes saved and comment added.',
-  'myUseCases.deleted': 'Use case deleted.',
   'myUseCases.editLocked': 'This use case can no longer be edited, because its status has changed. Press Cancel and add the new information as a comment.',
   'myUseCases.notFound': 'This use case was not found or it is not yours. Reload the page and try again.',
   'myUseCases.commentNotSaved': 'Your changes to the use case were saved, but the comment was not. Your text is still here: press Save changes to try again. {error}',
-  'myUseCases.deleteTitle': 'Delete this use case?',
-  'myUseCases.deleteConfirm': 'Yes, delete',
-  'myUseCases.deleteText': '“{title}” will be deleted permanently. This cannot be undone.',
-  'myUseCases.deleteTextWithComments': '“{title}” will be deleted permanently, together with all its comments. This cannot be undone.',
   'myUseCases.deleteClosed': 'This use case can no longer be deleted: it is already past the {status} status.',
+
+  // Deleting a use case: on My use cases and on Review
+  'deleteUseCase.label': 'Delete “{title}”',
+  'deleteUseCase.done': 'Use case deleted.',
+  'deleteUseCase.title': 'Delete this use case?',
+  'deleteUseCase.confirm': 'Yes, delete',
+  'deleteUseCase.text': '“{title}” will be deleted permanently. This cannot be undone.',
+  'deleteUseCase.textWithComments': '“{title}” will be deleted permanently, together with all its comments. This cannot be undone.',
+  'deleteUseCase.textPastIdea': '“{title}” has the status “{status}”. It will be deleted permanently, together with all its comments. This cannot be undone.',
 
   // Use case form
   'form.editTitle': 'Edit use case',
@@ -220,6 +224,7 @@ export default {
   'review.oldCommentNotKept': 'Nothing was saved: the old manager comment could not be kept in the previous versions. {error}',
   'review.commentNotChanged': 'The old text was added to the previous versions, but the manager comment was not changed. Your text is still here: press Save to try again. The old text will not be added twice. {error}',
   'review.commentAndStatusNotChanged': 'The old text was added to the previous versions, but the manager comment and the status were not changed. Your text is still here: press Save to try again. The old text will not be added twice. {error}',
+  'review.deleteNotFound': 'This use case was not found or you are not allowed to delete it. Reload the page.',
 
   // Dashboard
   'dashboard.subtitle': 'How much time AI saves across the company.',

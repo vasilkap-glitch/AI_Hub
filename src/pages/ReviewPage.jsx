@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../i18n'
 import { supabase } from '../lib/supabase'
 import { formatArea, loadDepartments } from '../lib/areas'
@@ -11,11 +11,12 @@ import {
   friendlyError,
 } from '../lib/useCases'
 import { addComment, appendComment, isByManager, previousVersionBody } from '../lib/comments'
-import { STATUSES, managerNextStatuses, statusLabel } from '../lib/statuses'
+import { STATUSES, canDelete, managerNextStatuses, statusLabel } from '../lib/statuses'
 import { ErrorMessage, inputClass, secondaryButtonClass } from '../components/FormField'
 import StatusBadge from '../components/StatusBadge'
 import ProblemPreview from '../components/ProblemPreview'
 import CommentThread from '../components/CommentThread'
+import { DeleteButton, DeleteDialog } from '../components/DeleteUseCase'
 
 // The author comes through the foreign key use_cases.user_id → profiles; the area and its
 // department through use_cases.area_id → areas → departments.
@@ -58,6 +59,12 @@ export default function ReviewPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [departmentFilter, setDepartmentFilter] = useState('')
 
+  const [notice, setNotice] = useState('')
+  const noticeRef = useRef(null)
+  const [toDelete, setToDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
   const loadUseCases = useCallback(async () => {
     setLoadError('')
     const [cases, managed] = await Promise.all([
@@ -73,7 +80,11 @@ export default function ReviewPage() {
       setLoadError(friendlyError(error, t('action.loadUseCases'), t))
     } else {
       setManagedDepartments(managed.data.map((row) => row.department_id))
-      setItems(cases.data)
+      // The list is loaded again after a delete: a row with typed text that is not saved yet keeps its mark.
+      setItems((list) => {
+        const unsaved = new Set(list.filter((item) => item.hasUnsavedComment).map((item) => item.id))
+        return cases.data.map((item) => (unsaved.has(item.id) ? { ...item, hasUnsavedComment: true } : item))
+      })
     }
     setLoading(false)
   }, [userId, t])
@@ -97,6 +108,41 @@ export default function ReviewPage() {
     setItems((list) => appendComment(list, id, comment))
   }, [])
 
+  // Only reviewer and admin get the button (never a manager, also not for their own idea: that is on "My use
+  // cases"). The policy use_cases_delete is the real protection: when it says no, 0 rows come back.
+  const mayDelete = (item) => hasRole(profile, 'reviewer') && canDelete(item, profile)
+
+  function openDelete(item) {
+    setNotice('')
+    setDeleteError('')
+    setToDelete(item)
+  }
+
+  const cancelDelete = useCallback(() => {
+    setToDelete(null)
+    setDeleteError('')
+  }, [])
+
+  async function handleDelete() {
+    setDeleting(true)
+    setDeleteError('')
+    const { data, error } = await supabase.from('use_cases').delete().eq('id', toDelete.id).select('id')
+    setDeleting(false)
+    if (error || data.length === 0) {
+      setDeleteError(error ? friendlyError(error, t('action.deleteUseCase'), t) : t('review.deleteNotFound'))
+      if (!error) loadUseCases()
+      return
+    }
+    setToDelete(null)
+    setNotice(t('deleteUseCase.done'))
+    loadUseCases()
+  }
+
+  // The list can be long: bring the message at the top into view.
+  useEffect(() => {
+    if (notice) noticeRef.current?.scrollIntoView({ block: 'center' })
+  }, [notice])
+
   const filtered = items.filter(
     (item) =>
       // A row with a comment that failed to save stays visible, so the typed text is not lost.
@@ -116,6 +162,12 @@ export default function ReviewPage() {
         <h1 className="font-display text-3xl font-bold text-heading">{t('nav.review')}</h1>
         <p className="mt-1 text-body">{t('review.subtitle')}</p>
       </div>
+
+      {notice && (
+        <p ref={noticeRef} role="status" className="rounded-lg border border-ok-line bg-ok px-3 py-2 text-sm text-ok-text">
+          {notice}
+        </p>
+      )}
 
       <section
         aria-label={t('review.filters')}
@@ -194,6 +246,18 @@ export default function ReviewPage() {
           rightsFor={(item) => reviewRights(item, profile, managedDepartments, t)}
           onSaved={handleSaved}
           onCommentAdded={handleCommentAdded}
+          mayDelete={mayDelete}
+          onDelete={openDelete}
+        />
+      )}
+
+      {toDelete && (
+        <DeleteDialog
+          item={toDelete}
+          busy={deleting}
+          error={deleteError}
+          onConfirm={handleDelete}
+          onCancel={cancelDelete}
         />
       )}
     </div>
@@ -372,8 +436,19 @@ function StatusSelect({ value, options, onChange, disabled }) {
   )
 }
 
-function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
+function ReviewList({ items, rightsFor, onSaved, onCommentAdded, mayDelete, onDelete }) {
   const { t } = useT()
+  const propsFor = (item) => ({
+    item,
+    rights: rightsFor(item),
+    onSaved,
+    onCommentAdded,
+    deleteButton: mayDelete(item) && (
+      <div className="mt-3">
+        <DeleteButton item={item} onDelete={onDelete} />
+      </div>
+    ),
+  })
   return (
     <>
       {/* Wide screens (768px and up): table. AI tool and Hours get their own columns from 1024px;
@@ -390,7 +465,7 @@ function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
             </tr>
           </thead>
           {items.map((item) => (
-            <ReviewRow key={item.id} item={item} rights={rightsFor(item)} onSaved={onSaved} onCommentAdded={onCommentAdded} />
+            <ReviewRow key={item.id} {...propsFor(item)} />
           ))}
         </table>
       </div>
@@ -398,7 +473,7 @@ function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
       {/* Narrow screens: one card per use case */}
       <ul className="space-y-3 md:hidden">
         {items.map((item) => (
-          <ReviewCard key={item.id} item={item} rights={rightsFor(item)} onSaved={onSaved} onCommentAdded={onCommentAdded} />
+          <ReviewCard key={item.id} {...propsFor(item)} />
         ))}
       </ul>
     </>
@@ -406,7 +481,7 @@ function ReviewList({ items, rightsFor, onSaved, onCommentAdded }) {
 }
 
 // One tbody per use case: the data row, and the comments below it.
-function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
+function ReviewRow({ item, rights, onSaved, onCommentAdded, deleteButton }) {
   const { t } = useT()
   const { select, thread } = useReview(item, rights, onSaved, onCommentAdded)
   return (
@@ -433,7 +508,10 @@ function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
         <td className="hidden px-4 py-3 font-display font-semibold text-heading lg:table-cell">
           {formatHours(item.hours_saved_per_week, t)}
         </td>
-        <td className="px-4 py-3">{select}</td>
+        <td className="px-4 py-3">
+          {select}
+          {deleteButton}
+        </td>
       </tr>
       <tr>
         {/* The table has 3 columns from 768px and 5 from 1024px, so the last 2 get their own cell. */}
@@ -446,7 +524,7 @@ function ReviewRow({ item, rights, onSaved, onCommentAdded }) {
   )
 }
 
-function ReviewCard({ item, rights, onSaved, onCommentAdded }) {
+function ReviewCard({ item, rights, onSaved, onCommentAdded, deleteButton }) {
   const { t } = useT()
   const { select, thread } = useReview(item, rights, onSaved, onCommentAdded)
   return (
@@ -474,7 +552,10 @@ function ReviewCard({ item, rights, onSaved, onCommentAdded }) {
           <dd className="mt-0.5 font-display font-semibold text-heading">{formatHours(item.hours_saved_per_week, t)}</dd>
         </div>
       </dl>
-      <div className="mt-4 border-t border-line pt-3">{select}</div>
+      <div className="mt-4 border-t border-line pt-3">
+        {select}
+        {deleteButton}
+      </div>
       <CommentThread {...thread} className="mt-4" />
     </li>
   )

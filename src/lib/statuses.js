@@ -1,5 +1,6 @@
 // The status of a use case: the only place in the app where the values are written.
 // They must match the CHECK constraint use_cases_status_check in supabase/migrations.
+import { hasRole } from './roles.js' // with .js: scripts/check-i18n.mjs loads this file in Node
 
 // The normal flow, in order.
 export const STATUS_FLOW = ['Idea', 'Manager approved', 'Committee approved', 'In development', 'Testing', 'In use']
@@ -47,8 +48,10 @@ export function isContentLocked(useCase) {
   return useCase.status !== FIRST_STATUS
 }
 
-// An author may delete their own use case only while the status is Idea (reviewer and admin: always, but not in
-// this app yet). The database policy use_cases_delete enforces the same rule.
-export function canAuthorDelete(useCase) {
-  return useCase.status === FIRST_STATUS
+// Reviewer and admin may delete any use case, in any status. Everyone else only their own, while the status is Idea.
+// This only decides who sees the button; the database policy use_cases_delete enforces the same rule.
+// useCase needs user_id and status; profile is the logged-in user.
+export function canDelete(useCase, profile) {
+  if (hasRole(profile, 'reviewer')) return true
+  return useCase.user_id === profile?.id && useCase.status === FIRST_STATUS
 }

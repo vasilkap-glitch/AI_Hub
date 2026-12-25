@@ -31,9 +31,10 @@ Academy, Dec 7, 2026).
 │   ├── i18n/               # en.js (all texts), mk.js (Macedonian, still empty), index.jsx (LanguageProvider, useT)
 │   ├── index.css           # all design tokens (@theme), card / button / field classes, radar animation
 │   ├── lib/supabase.js     # the single Supabase client
-│   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile + recovery; hasRole (role ranks)
+│   ├── lib/auth.jsx        # AuthProvider / useAuth: session + profile + recovery; passes on hasRole
+│   ├── lib/roles.js        # hasRole (role ranks), without React so scripts can load it
 │   ├── lib/statuses.js     # the seven statuses, flow order, manager transitions, isContentLocked,
-│   │                       # canAuthorDelete, statusLabel
+│   │                       # canDelete, statusLabel
 │   ├── lib/areas.js        # loadDepartments (departments with their areas), formatArea
 │   ├── lib/useCases.js     # AI_TOOLS, formatHours, formatDateTime, friendlyError (readable error messages)
 │   ├── lib/comments.js     # addComment (insert into use_case_comments), appendComment, splitComments
@@ -41,7 +42,7 @@ Academy, Dec 7, 2026).
 │   ├── lib/managerAssignments.js  # loads, adds and deletes rows in manager_departments (admin only)
 │   ├── components/         # AuthLayout, AuthHeading, AppLayout, Footer, Radar, FormField, ProtectedRoute,
 │   │                       # ManagerRoute, AdminRoute, UseCaseForm, StatusBadge, ConfirmDialog, ProblemPreview,
-│   │                       # CommentThread, ManagerComment, PasswordInput, AreaSelect, icons (inline SVG), ...
+│   │                       # CommentThread, ManagerComment, DeleteUseCase, PasswordInput, AreaSelect, icons (inline SVG), ...
 │   ├── components/dashboard/  # one component per dashboard card
 │   └── pages/              # LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage, MyUseCasesPage, ReviewPage, DashboardPage, ManagersPage
 ├── scripts/
@@ -90,7 +91,7 @@ Where an older decision below disagrees, this section is the one that is valid.
 - Content and status / `manager_comment` cannot change in the same update. `id`, `user_id` and `created_at` never change.
 - **Who deletes a use case** (policy `use_cases_delete`, migration `20261224000002_delete_rule.sql`; before it an author could delete in any status):
   - the author, whatever their role: only while the status is Idea;
-  - reviewer and admin: any use case, any status, any department (allowed in the database only, there is no screen for it yet);
+  - reviewer and admin: any use case, any status, any department (the "Delete" button on My use cases and on Review);
   - a manager who is not the author, and an employee on someone else's use case: never.
   - A delete that is not allowed gives no error, it deletes 0 rows. The comments are deleted together with the use case. Test: `supabase/tests/delete_rules.sql` (104 tests).
 - A comment on every status change is required by the Review page, not by the database.
@@ -170,10 +171,11 @@ Where an older decision below disagrees, this section is the one that is valid.
 - `ProblemPreview` component: a small "Show more" button under the preview expands the full Problem text in the same row or card (line breaks kept with `whitespace-pre-line`, very long words wrap with `wrap-anywhere`); it then says "Show less". The button appears only when the preview is really cut off; this is re-measured with a `ResizeObserver` and on window resize. The button has `aria-expanded` and `aria-controls` and works with the keyboard (Tab, Enter / Space).
 - One form for new and edit: Title (required, max 200), Problem it solves (required, textarea), AI tool (dropdown of the five allowed values; when "Other" is chosen a required "Which tool?" text field appears right below it, trimmed, max 50; any other tool saves `ai_tool_other` = null), Area (`AreaSelect`: areas grouped by department, pre-selected with the user's own area), Hours saved per week (number, 0 to 168).
 - **Content lock:** "Edit" is shown only while the status is Idea (`isContentLocked`). After that a short note says that editing is closed and new information goes through comments. If the status changes while the form is open, the database refuses the save and the form explains why.
-- **Delete** is shown only while the status is Idea (`canAuthorDelete`); after that the same note says that the use case can no longer be deleted. The request also filters by status Idea; if 0 rows come back the dialog says "This use case can no longer be deleted: it is already past the Idea status." and the list is loaded again.
+- **Delete** follows `canDelete(useCase, profile)` in `src/lib/statuses.js`: reviewer and admin in any status, everyone else only while the status is Idea. For them the note then also says that the use case can no longer be deleted; reviewer and admin get the note without that sentence. Editing stays locked for everyone.
+- The delete request of an author also filters by `user_id` and status Idea; the one of a reviewer or admin only by `id`. If an author gets 0 rows back the dialog says "This use case can no longer be deleted: it is already past the Idea status." and the list is loaded again.
 - The form never sends `status` or `manager_comment`. New rows get `Idea` from the database default; the `protect_use_case_fields` trigger blocks any attempt to change them.
 - Edit and delete also filter by `user_id`; if an edit gets 0 rows back the user sees "not found or not yours". RLS is the real protection.
-- Delete always asks for confirmation in a dialog first.
+- Delete always asks for confirmation first (`DeleteDialog` in `src/components/DeleteUseCase.jsx`, the same on Review). When the status is not Idea, the dialog names the status and says that all comments are deleted too. A double click sends one request.
 - Errors are shown in plain words through `friendlyError()` in `src/lib/useCases.js`.
 - Wide screens (md, 768px and up): table. Narrow screens: one card per use case. While an existing use case is being edited it is hidden from the list below the form, and its comments are part of the edit form.
 - Edit mode has exactly one "Save changes" and one "Cancel", at the very bottom. Order: the fields, the manager comment (read-only), an always visible empty field "Your comment (optional)" (`CommentField`, max 500 characters), the comments (`CommentList`), the buttons. There is no "Add comment" here and no nested form. "Save changes" saves the use case first and then, if the field is not empty, adds the comment to `use_case_comments`; then edit mode closes. If only the use case is saved, edit mode stays open, the message says so and the typed text stays. "Cancel" discards both. The form still never sends `status` or `manager_comment`.
@@ -194,6 +196,7 @@ Where an older decision below disagrees, this section is the one that is valid.
 - For managers and higher. Lists ALL use cases from all employees, newest first (`created_at desc`). Author, area and department names come through the foreign keys: `profiles(full_name, role)` and `areas(name_en, department_id, departments(name_en))` in the same select.
 - `reviewRights` in `ReviewPage.jsx` decides what is offered for each use case, following the database trigger. Reviewer and admin: all statuses. Manager: the current status and the allowed next ones, only for ideas of employees in their own departments (`manager_departments`). Otherwise there is a short note instead of the dropdown. Without the right to review there is no "Edit" on the manager comment, and "Add comment" always writes to the thread.
 - Shows Author, Area and department (`formatArea`), Title, a Problem preview (`ProblemPreview`), AI tool (`formatAiTool`), Hours saved per week (`formatHours`), Status (`StatusBadge`) and the manager comment.
+- "Delete" under the status is shown only to reviewer and admin, on every use case; a manager never gets it here. After a delete there is a message at the top and the list is loaded again; on an error the dialog stays open. The policy `use_cases_delete` is the real protection.
 - Two filters above the list: Status (All + the seven statuses) and Department (All + the `departments` table). Filtering happens in the browser on the loaded list. A count says "Showing X of Y"; when nothing matches there is a clear message and a "Clear filters" button.
 - The Review column has only the Status dropdown, without a Save button. Choosing another status opens the comment field under that row and is only a draft until Save. A comment is then required: without it nothing is saved and the message is "Write a comment to change the status." Cancel restores the old status.
 - The single Save stores the comment and the status (if it was changed). If `manager_comment` is NULL the text becomes `manager_comment`, in one update together with the status, so both are saved or none; the update has `.is('manager_comment', null)` so it never overwrites a comment another manager wrote in the meantime. Otherwise the text is added to `use_case_comments`.

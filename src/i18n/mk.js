@@ -137,21 +137,25 @@ export default {
   'myUseCases.loading': '',
   'myUseCases.columnActions': '',
   'myUseCases.editLabel': '',
-  'myUseCases.deleteLabel': '',
   'myUseCases.emptyHint': '',
   'myUseCases.lockedNote': '',
+  'myUseCases.lockedNoteStaff': '',
   'myUseCases.added': '',
   'myUseCases.saved': '',
   'myUseCases.savedWithComment': '',
-  'myUseCases.deleted': '',
   'myUseCases.editLocked': '',
   'myUseCases.notFound': '',
   'myUseCases.commentNotSaved': '',
-  'myUseCases.deleteTitle': '',
-  'myUseCases.deleteConfirm': '',
-  'myUseCases.deleteText': '',
-  'myUseCases.deleteTextWithComments': '',
   'myUseCases.deleteClosed': '',
+
+  // Deleting a use case: on My use cases and on Review
+  'deleteUseCase.label': '',
+  'deleteUseCase.done': '',
+  'deleteUseCase.title': '',
+  'deleteUseCase.confirm': '',
+  'deleteUseCase.text': '',
+  'deleteUseCase.textWithComments': '',
+  'deleteUseCase.textPastIdea': '',
 
   // Use case form
   'form.editTitle': '',
@@ -218,6 +222,7 @@ export default {
   'review.oldCommentNotKept': '',
   'review.commentNotChanged': '',
   'review.commentAndStatusNotChanged': '',
+  'review.deleteNotFound': '',
 
   // Dashboard
   'dashboard.subtitle': '',
